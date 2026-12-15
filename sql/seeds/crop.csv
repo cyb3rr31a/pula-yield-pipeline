@@ -19,11 +19,11 @@ Blackgram,tonnes,false,3,
 Bottle Gourd,tonnes,false,,
 Brinjal,tonnes,false,,
 Cabbage,tonnes,false,,
-Cardamom,tonnes,false,,
+Cardamom,tonnes,false,2,Bound added: max in series was 2.9 t/ha (34x median).
 Carrot,tonnes,false,,
-Cashewnut,tonnes,false,,
-Cashewnut Processed,tonnes,false,,
-Cashewnut Raw,tonnes,false,,
+Cashewnut,tonnes,false,3,"Bound added: max in series was 9,801 t/ha (24,503x median)."
+Cashewnut Processed,tonnes,false,3,Same bound as Cashewnut.
+Cashewnut Raw,tonnes,false,3,Same bound as Cashewnut.
 Castor seed,tonnes,false,4,
 Cauliflower,tonnes,false,,
 Citrus Fruit,tonnes,false,,
@@ -43,7 +43,7 @@ Ginger,tonnes,false,,
 Gram,tonnes,false,4,
 Grapes,tonnes,false,,
 Groundnut,tonnes,false,6,
-Guar seed,tonnes,false,,
+Guar seed,tonnes,false,4,Bound added: max in series was 40 t/ha (49x median).
 Horse-gram,tonnes,false,,
 Jack Fruit,tonnes,false,,
 Jobster,tonnes,false,,
@@ -64,16 +64,16 @@ Masoor,tonnes,false,4,
 Mesta,bales_180kg,false,,"data.gov.in reports mesta in bales of 180 kg. Not converted."
 Moong(Green Gram),tonnes,false,3,
 Moth,tonnes,false,,
-Niger seed,tonnes,false,,
+Niger seed,tonnes,false,2,Bound added: max in series was 71 t/ha (245x median).
 Oilseeds total,tonnes,true,,Sum of other oilseed rows; excluded to avoid double counting.
 Onion,tonnes,false,60,
 Orange,tonnes,false,,
-Other Rabi pulses,tonnes,false,,
+Other Rabi pulses,tonnes,false,4,Bound added: max in series was 22.7 t/ha (42x median).
 Other Cereals & Millets,tonnes,false,,
 Other Citrus Fruit,tonnes,false,,
 Other Dry Fruit,tonnes,false,,
 Other Fresh Fruits,tonnes,false,,
-Other Kharif pulses,tonnes,false,,
+Other Kharif pulses,tonnes,false,4,Bound added: max in series was 12.7 t/ha (28x median).
 Other Vegetables,tonnes,false,,
 Paddy,tonnes,false,12,Unmilled rice; kept separate from Rice (134 district-years report both).
 Papaya,tonnes,false,,
@@ -122,4 +122,4 @@ Wheat,tonnes,false,8,
 Yam,tonnes,false,,
 other fibres,unknown,false,,"Fibre crops are reported in bales elsewhere; unit not documented. Excluded from the yield series."
 other misc. pulses,tonnes,false,,
-other oilseeds,tonnes,false,,
+other oilseeds,tonnes,false,5,Bound added: max in series was 32.6 t/ha (65x median).
