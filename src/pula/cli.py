@@ -7,7 +7,7 @@ from typing import Callable
 
 import typer
 
-from pula import clean, config, db, dq, fetch, ingest
+from pula import clean, config, db, dq, fetch, ingest, mart
 
 app = typer.Typer(add_completion=False, help="Pula district yield pipeline.")
 log = logging.getLogger("pula")
@@ -41,17 +41,24 @@ def _step_dq(opts: dict) -> None:
         dq.run_checks(con)
 
 
-# Steps run in this order. Later tasks add mart, geo, report.
+def _step_mart(opts: dict) -> None:
+    with db.connect() as con:
+        mart.build_mart(con)
+
+
+# Steps run in this order. Later tasks add geo and report.
 STEPS: dict[str, Callable[[dict], None]] = {
     "fetch": _step_fetch,
     "ingest": _step_ingest,
     "clean": _step_clean,
     "dq": _step_dq,
+    "mart": _step_mart,
 }
 
 # Exit codes, so a scheduler can tell failure types apart.
 EXIT_FETCH_FAILED = 2
 EXIT_DQ_BLOCKED = 3
+EXIT_PRECONDITION = 4
 
 
 @app.command()
@@ -81,6 +88,9 @@ def run(
         except dq.DQBlockingError as exc:
             log.error("%s Downstream steps were not run.", exc)
             raise typer.Exit(code=EXIT_DQ_BLOCKED) from exc
+        except mart.MartPreconditionError as exc:
+            log.error("%s", exc)
+            raise typer.Exit(code=EXIT_PRECONDITION) from exc
     log.info("Pipeline finished: %s", ", ".join(n for n in STEPS if n in requested))
 
 
