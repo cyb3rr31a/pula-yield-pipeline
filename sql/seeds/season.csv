@@ -1,0 +1,7 @@
+season_raw,season,season_order,is_whole_year
+Kharif,Kharif,1,false
+Autumn,Autumn,2,false
+Winter,Winter,3,false
+Rabi,Rabi,4,false
+Summer,Summer,5,false
+Whole Year,Whole Year,6,true
