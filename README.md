@@ -32,6 +32,7 @@ The database follows the medallion pattern:
 | Schema | Medallion | Contents |
 |---|---|---|
 | `raw` | Bronze | CSV as delivered, all text, plus lineage columns (`_row_id`, `_source_file`, `_source_sha256`, `_loaded_at`) |
-| `clean` | Silver | Typed, trimmed, normalised rows |
+| `ref` | — | Reference tables loaded from the seed CSVs in `sql/seeds/` (season labels, crop units, plausibility bounds) |
+| `clean` | Silver | One row per raw row: typed, trimmed, names normalised into join keys, parse failures flagged |
 | `mart` | Gold | Fact and lookup tables with enforced keys and yield |
 | `dq` | — | Data quality check results |
