@@ -7,7 +7,7 @@ from typing import Callable
 
 import typer
 
-from pula import config, db, fetch, ingest
+from pula import clean, config, db, fetch, ingest
 
 app = typer.Typer(add_completion=False, help="Pula district yield pipeline.")
 log = logging.getLogger("pula")
@@ -31,10 +31,16 @@ def _step_ingest(opts: dict) -> None:
         ingest.load_raw_crop(con, config.CROP_CSV)
 
 
-# Steps run in this order. Later tasks add clean, dq, mart, geo, report.
+def _step_clean(opts: dict) -> None:
+    with db.connect() as con:
+        clean.build_clean(con)
+
+
+# Steps run in this order. Later tasks add dq, mart, geo, report.
 STEPS: dict[str, Callable[[dict], None]] = {
     "fetch": _step_fetch,
     "ingest": _step_ingest,
+    "clean": _step_clean,
 }
 
 
