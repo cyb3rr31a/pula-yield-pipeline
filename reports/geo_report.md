@@ -1,6 +1,6 @@
 # Geospatial report: districts and boundaries
 
-Generated 2026-12-15 11:10 UTC by `uv run pula run`. Boundaries: geoBoundaries gbOpen IND ADM2 (boundary year 2021, source Pathways Data Pvt. Ltd., lgdirectory.gov.in, full geometry).
+Generated 2026-12-15 12:02 UTC by `uv run pula run`. Boundaries: geoBoundaries gbOpen IND ADM2 (boundary year 2021, source Pathways Data Pvt. Ltd., lgdirectory.gov.in, full geometry).
 
 ## Match rate
 
@@ -61,6 +61,139 @@ The boundaries are a 2021 snapshot; the crop data covers 1997-2015. Many distric
 
 
 Effect: the yield of a matched district is still correct (it is a ratio), but on the map the new districts appear as having no data, and any comparison of crop area with polygon land area overstates the cropped share for parents that lost territory. The land-area check below shows how large this is. The fix is historical boundaries for the data period (for example Census 2011 districts) or an LGD parent-child crosswalk to dissolve successor polygons back into their 2015 parents.
+
+## Land area
+
+Land area is computed in an Albers equal-area projection centred on India (standard parallels 12N and 28N, central meridian 80E), as m^2 / 10,000 = hectares, and stored in `mart.boundary_district.land_area_ha`. Areas in the files' own CRS (EPSG:4326) would be in square degrees, which shrink towards the poles and are not an area unit.
+
+Checks on the computed areas:
+
+- **Projection error:** on 40 random districts, the projected area differs from the exact geodesic area on the WGS84 ellipsoid by at most 0.0003%.
+- **geoBoundaries' own statistics:** mean district area 4,453.8 km^2 here vs 4,449.7 km^2 in the geoBoundaries API metadata (+0.09%).
+- **Published totals:** India 327.4 million ha vs 328.7 million ha official. 9 of the 11 states below are within 0.3%; the others are West Bengal (-1.5%), Goa (-1.6%), which fits coastline and tidal water (the Sundarbans in West Bengal) being drawn differently. The official figures are Census of India 2011 values recalled for this check (see AI_USAGE.md) and should be confirmed against the Census tables.
+
+| boundary_state | official_area_km2 | computed_km2 | difference |
+|---|---|---|---|
+| India | 3,287,263 | 3,273,556 | -0.4% |
+| Rajasthan | 342,239 | 342,171 | -0.0% |
+| Madhya Pradesh | 308,252 | 308,253 | +0.0% |
+| Maharashtra | 307,713 | 307,436 | -0.1% |
+| Uttar Pradesh | 240,928 | 241,119 | +0.1% |
+| Karnataka | 191,791 | 192,022 | +0.1% |
+| Tamil Nadu | 130,060 | 129,914 | -0.1% |
+| Bihar | 94,163 | 94,033 | -0.1% |
+| West Bengal | 88,752 | 87,407 | -1.5% |
+| Punjab | 50,362 | 50,511 | +0.3% |
+| Kerala | 38,863 | 38,911 | +0.1% |
+| Goa | 3,702 | 3,643 | -1.6% |
+
+
+## Are the reported crop areas plausible?
+
+For every matched district and year, the crop data's area was compared with the district's land area (aggregate crops and duplicate Whole Year rows left out; non-tonne crops included, since their area is still in hectares). Two measures:
+
+- **Peak-season share** = (largest single season + Whole Year crops) / land area. Land in use at one time cannot exceed the land, so a share above 1 is a contradiction. Taking the largest season rather than adding overlapping labels (Kharif vs Autumn/Winter) makes this a lower bound.
+- **Gross share** = all seasons / land area. Double cropping can push this above 1, but India's highest cropping intensity is about 1.9 (Punjab) on less than 90% net sown area, so above 2 cannot be explained by double cropping.
+
+| district_years | peak_season_exceeds_land | gross_area_exceeds_limit_only | districts_affected | median_peak_share | median_gross_share |
+|---|---|---|---|---|---|
+| 9,839 | 402 | 0 | 75 | 0.440 | 0.640 |
+
+
+The median district has 44% of its land under crops in its busiest season, which is in line with India's net sown area of a little over 40% of geographic area. Every failure breaches the peak-season rule; none fails on gross area alone.
+
+**Why districts fail.** Classified from each district's pattern over time (`mart.district_area_issue`):
+
+| likely_cause | districts | district_years | districts_most_years_first |
+|---|---|---|---|
+| territory_lost_after_data_period | 10 | 151 | NAGAPATTINAM, KARIMNAGAR, MAHBUBNAGAR, MEDAK, FIROZEPUR, WARANGAL, VADODARA, ... |
+| split_during_data_period | 15 | 146 | SHAJAPUR, WEST TRIPURA, MORADABAD, ETAH, DURG, RAIPUR, FARIDABAD, SANGRUR, ... |
+| isolated_years | 41 | 57 | PARBHANI, DHARMAPURI, BANGALORE RURAL, KARAIKAL, MEDINIPUR WEST, HOOGHLY, ... |
+| recurring_unexplained | 9 | 48 | GHAZIABAD, JUNAGADH, MUZAFFARNAGAR, JEHANABAD, VELLORE, NAGAON, SIVASAGAR, ... |
+
+
+- `split_during_data_period`: Fails until a new district appears in the same state's crop data, then passes: the early years describe the larger pre-split district. Its yield series has a territorial break at the split.
+- `territory_lost_after_data_period`: Fails in at least half its years: the 2021 polygon is smaller than the district was in 1997-2015 (Telangana's 2016 reorganisation, Nagapattinam -> Mayiladuthurai in 2020).
+- `isolated_years`: Fails in three years or fewer, often together with other districts of the same state in the same year: most likely an area error in the crop data for that state-year.
+- `recurring_unexplained`: Fails in several but less than half of its years with no split visible in the crop data. Could be a boundary change not recorded here or repeated area errors; needs review with LGD history and the partner.
+
+
+**1. Splits during the data period.** These districts stop failing within two years of new districts appearing in the same state's crop data (the column lists every new district in the state, not only those carved from this one). That fits the crop data being right and the comparison polygon being the post-split one:
+
+| state_name | district_name | years_failing | new_districts_in_state_that_year | max_peak_share |
+|---|---|---|---|---|
+| Madhya Pradesh | SHAJAPUR | 1997-2012 | AGAR MALWA (2013) | 2 |
+| Tripura | WEST TRIPURA | 1998-2011 | GOMATI (2012), KHOWAI (2012), SEPAHIJALA (2012), UNAKOTI (2012) | 1.150 |
+| Uttar Pradesh | MORADABAD | 1997-2011 | HAPUR (2012), SAMBHAL (2012), SHAMLI (2012) | 1.270 |
+| Uttar Pradesh | ETAH | 1997-2008 | AMETHI (2010), KASGANJ (2009) | 1.210 |
+| Chhattisgarh | RAIPUR | 2000-2010 | BALOD (2011), BALODA BAZAR (2011), BALRAMPUR (2011), BEMETARA (2011), GARIYABAND (2011), KONDAGAON (2011), MUNGELI (2011), SUKMA (2011), SURAJPUR (2011) | 1.970 |
+| Haryana | FARIDABAD | 1997-2007 | PALWAL (2008) | 2.030 |
+| Chhattisgarh | DURG | 2000-2010 | BALOD (2011), BALODA BAZAR (2011), BALRAMPUR (2011), BEMETARA (2011), GARIYABAND (2011), KONDAGAON (2011), MUNGELI (2011), SUKMA (2011), SURAJPUR (2011) | 2.260 |
+| Punjab | SANGRUR | 1997-2006 | BARNALA (2007), S.A.S NAGAR (2006), TARN TARAN (2006) | 1.280 |
+| Tamil Nadu | PERAMBALUR | 1997-2007 | ARIYALUR (2008), TIRUPPUR (2008) | 1.320 |
+| Punjab | AMRITSAR | 1997-2005 | BARNALA (2007), S.A.S NAGAR (2006), TARN TARAN (2006) | 1.420 |
+| Haryana | GURGAON | 1997-2004 | MEWAT (2005) | 1.510 |
+| Gujarat | PANCH MAHALS | 1997-2002 | ANAND (2003), DOHAD (2003), NARMADA (2003), NAVSARI (2003), PATAN (2003), PORBANDAR (2003) | 1.320 |
+| Chhattisgarh | SURGUJA | 2000-2005 | BIJAPUR (2006), NARAYANPUR (2005) | 1.040 |
+| Gujarat | KHEDA | 1997-2001 | ANAND (2003), DOHAD (2003), NARMADA (2003), NAVSARI (2003), PATAN (2003), PORBANDAR (2003) | 1.200 |
+| Madhya Pradesh | JHABUA | 1999-2006 | ALIRAJPUR (2008), SINGRAULI (2008) | 1.260 |
+
+
+**2. Territory lost after the data period.** These fail in most years. In Telangana the median district-year has a peak-season share of 1.00, against 0.31 for the state as a whole: the crop data is consistent at state level, but the 2021 polygons for Mahbubnagar, Karimnagar, Medak and the others cover only part of the 2014 districts.
+
+| state_name | district_name | years_failing | max_peak_share |
+|---|---|---|---|
+| Punjab | FIROZEPUR | 16 of 18 | 3.040 |
+| Telangana | MAHBUBNAGAR | 17 of 17 | 2.920 |
+| Telangana | KARIMNAGAR | 17 of 17 | 2.580 |
+| Tamil Nadu | NAGAPATTINAM | 17 of 17 | 2.030 |
+| Telangana | WARANGAL | 16 of 17 | 1.750 |
+| Telangana | MEDAK | 17 of 17 | 1.710 |
+| Telangana | ADILABAD | 12 of 17 | 1.420 |
+| Tamil Nadu | THIRUVARUR | 12 of 17 | 1.410 |
+| Assam | NALBARI | 12 of 18 | 1.310 |
+| Gujarat | VADODARA | 15 of 16 | 1.090 |
+
+
+**3. Isolated and recurring failures.** Several districts of one state failing in the same year points to a state-level reporting problem rather than boundaries. State-years with three or more such districts:
+
+| state_name | crop_year | districts_failing | districts |
+|---|---|---|---|
+| Madhya Pradesh | 2009 | 7 | DATIA, HARDA, INDORE, RAJGARH, TIKAMGARH, UJJAIN, VIDISHA |
+| Odisha | 2012 | 6 | BARGARH, BHADRAK, CUTTACK, JAGATSINGHAPUR, KENDRAPARA, SONEPUR |
+| Tamil Nadu | 1999 | 5 | CUDDALORE, DHARMAPURI, KANCHIPURAM, VELLORE, VILLUPURAM |
+| Punjab | 1997 | 4 | BATHINDA, FARIDKOT, MANSA, MUKTSAR |
+| Punjab | 1998 | 4 | KAPURTHALA, LUDHIANA, NAWANSHAHR, PATIALA |
+| Tamil Nadu | 1998 | 4 | DHARMAPURI, KANCHIPURAM, VELLORE, VILLUPURAM |
+| Uttar Pradesh | 1999 | 3 | GHAZIABAD, KANPUR NAGAR, MUZAFFARNAGAR |
+| Uttar Pradesh | 2000 | 3 | GHAZIABAD, KANPUR NAGAR, MUZAFFARNAGAR |
+| Uttar Pradesh | 2001 | 3 | GHAZIABAD, KANPUR NAGAR, MUZAFFARNAGAR |
+| Uttar Pradesh | 2002 | 3 | GHAZIABAD, KANPUR NAGAR, MUZAFFARNAGAR |
+
+
+Mahe (Puducherry) is the most extreme single case: up to 14,858 ha of crops in one season on 888 ha of land. Mahe is a town of about 9 km^2, so the polygon is right and the crop areas are wrong.
+
+
+**State-level check.** Splits inside a state do not change the state's land, so the same test at state level isolates crop-data problems from boundary problems. 1 state(s) fail in any year; the highest shares:
+
+| state_name | years | max_peak_share | max_gross_share | years_failing |
+|---|---|---|---|---|
+| Puducherry | 17 | 1.060 | 1.170 | 1 |
+| Punjab | 18 | 0.860 | 1.450 | 0 |
+| Haryana | 16 | 0.830 | 1.350 | 0 |
+| Kerala | 18 | 0.680 | 0.720 | 0 |
+| Madhya Pradesh | 17 | 0.670 | 0.760 | 0 |
+| Uttar Pradesh | 18 | 0.610 | 1 | 0 |
+| West Bengal | 18 | 0.600 | 0.960 | 0 |
+| Odisha | 19 | 0.570 | 0.840 | 0 |
+
+
+**What this means for the yield series.**
+
+1. Yields are production / area from the crop data, so causes 1 and 2 do not change any yield value. The rows are flagged (`crop_area_within_land_area` in `dq_flags`) rather than excluded.
+2. Cause 1 does matter for pricing: a district split during the period has a series whose early years cover more land than its later years. Its long-run average mixes two territories and should be rebuilt from the parent and child series, or start at the split.
+3. Wherever area is used as a weight or exposure measure, shrunken 2021 polygons overstate cropping intensity. The fix is boundaries from the data period (Census 2011 districts) or an LGD parent-child crosswalk.
+4. The isolated and recurring failures (state-years such as Madhya Pradesh 2009, Odisha 2012 and Tamil Nadu 1998-2000, and Mahe) should go back to the partner. If the areas are inflated, the yields in those rows are understated, which would look like a bad year to an index product.
 
 ## Fuzzy matches (for review)
 

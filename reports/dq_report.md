@@ -1,6 +1,6 @@
 # Data quality report: district crop production
 
-Generated 2026-12-15 11:10 UTC by `uv run pula run` from `crop_production.csv` (sha256 `5b2637058ca4…`, 246,091 rows). Check definitions live in `sql/dq/`; evidence behind the thresholds is in `reports/profile.md`.
+Generated 2026-12-15 12:02 UTC by `uv run pula run` from `crop_production.csv` (sha256 `5b2637058ca4…`, 246,091 rows). Check definitions live in `sql/dq/`; evidence behind the thresholds is in `reports/profile.md`.
 
 ## Summary
 
@@ -23,6 +23,7 @@ All blocking checks passed. 246,091 rows were loaded; 225,449 (91.6%) are in the
 | 13 | `whole_year_consistent_with_seasons` | consistency | warn | flag | 221 | 0.1% | warn |
 | 14 | `year_coverage_complete` | completeness | warn | flag | 562 | 0.2% | warn |
 | 15 | `series_has_no_gaps` | completeness | warn | flag | 17,970 | 7.3% | warn |
+| 16 | `crop_area_within_land_area` | consistency | warn | flag | 10,921 | 4.4% | warn |
 
 
 Severity: `block` stops the pipeline before the mart is built; `warn` records the problem and continues. Action: `fix` = corrected in the clean layer; `flag` = kept in the yield series, listed in `dq_flags`; `exclude` = kept in the fact table, left out of the yield series.
@@ -263,6 +264,24 @@ Examples:
 | 63 | Andaman and Nicobar Islands | NICOBARS | 2006 | Whole Year | Tapioca | 2000 | 5 |
 
 
+### 16. `crop_area_within_land_area`
+
+- **Rule:** For each district and year, the land under crops in the busiest season (largest season + Whole Year crops) is at most 1x the district's land area, and gross cropped area over all seasons is at most 2x. Land area comes from the matched 2021 polygons in an equal-area projection.
+- **Dimension / severity / action:** consistency / warn / flag (kept in the yield series, listed in `dq_flags`)
+- **Failing rows:** 10,921
+- **Decision and why:** Cross-dataset check between crop statistics and boundaries. Failures have three causes (see geo_report.md): the district lost territory after 2015, so its 2021 polygon is too small; the district was split during 1997-2015, so its early years describe a larger area; or isolated state-years with inflated areas in the crop data. Yields are production / area from the crop data and are not changed by the first two, so rows are flagged, not excluded. The third group needs partner review.
+
+Examples:
+
+| state_name | district_name | crop_year | land_area_ha | peak_season_ha | peak_share | gross_share | issue | _row_id |
+|---|---|---|---|---|---|---|---|---|
+| Puducherry | MAHE | 2000 | 888 | 14,858 | 16.720 | 16.720 | peak_season_exceeds_land | 160,619 |
+| Puducherry | MAHE | 1999 | 888 | 2,763 | 3.110 | 3.110 | peak_season_exceeds_land | 160,610 |
+| Punjab | FIROZEPUR | 1997 | 204,179 | 621,600 | 3.040 | 4.290 | peak_season_exceeds_land | 161,993 |
+| Telangana | MAHBUBNAGAR | 2000 | 284,060 | 828,335 | 2.920 | 3.460 | peak_season_exceeds_land | 193,135 |
+| Telangana | MAHBUBNAGAR | 2013 | 284,060 | 735,868 | 2.590 | 3.370 | peak_season_exceeds_land | 193,634 |
+
+
 ## Checks considered and not added
 
 - **Near-duplicate district names within a state** (Jaro-Winkler similarity of 0.88 or more). Tested on this delivery: every pair found was a real pair of districts (East/West Godavari, Medinipur East/West, 24 Paraganas North/South, Etah/Etawah). The check would only add noise. Name problems that matter surface instead when districts are matched to boundary polygons (Part C).
@@ -278,4 +297,4 @@ Area-yield index insurance pays when a district's yield falls below a trigger se
 
 **3. The same crop reported in different units (12,180 rows outside the t/ha series).** State medians for coconut range from 5.5 to 11,336 per hectare, a factor of about 2,048: some states report tonnes and others report nuts. Cotton is published in 170 kg bales and jute and mesta in 180 kg bales, but states did not apply this consistently: jute's median ranges from 0.8 per hectare in Uttar Pradesh to 14.5 in West Bengal. Mixing units makes one state look many times more productive than its neighbour, and it breaks any series that crosses a change in reporting practice. Handling: these crops are labelled with their unit and kept out of the t/ha series rather than converted on a guess.
 
-**Also considered:** 'Whole Year' rows that repeat the sum of the seasons (253 rows, now excluded). They double any area or production total, but they distort a yield ratio less, because the duplicate has the same ratio as its seasons. Boundary changes, such as districts split during 1997-2015, also break series. They are covered by the geospatial matching in Part C.
+**Also considered:** 'Whole Year' rows that repeat the sum of the seasons (253 rows, now excluded). They double any area or production total, but they distort a yield ratio less, because the duplicate has the same ratio as its seasons. Boundary changes also break series: the land-area check (`crop_area_within_land_area`) found 15 districts split during 1997-2015 whose early years cover more land than their later years, and 402 district-years in total where crop area exceeds land area. See `reports/geo_report.md`.

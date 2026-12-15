@@ -37,6 +37,7 @@ The `geo` step matches every crop-data district to geoBoundaries ADM2 polygons (
 - Automatic matching (exact name, name without spaces, then fuzzy within the same state) places 606 of 652 districts (92.9%). Reviewed aliases in `sql/seeds/district_alias.csv` place the other 46, each with a reason: renames, districts that moved to Ladakh, two post-2015 splits mapped to their successor polygons, and one boundary-file error (Yanam).
 - `unmatched_districts.csv` lists every district automatic matching could not place, why, how it was resolved and how to resolve that type of failure.
 - Results are in `mart.district_geo_match` (one row per district and polygon) and `mart.boundary_district`.
+- Land area per polygon is computed in an Albers equal-area projection centred on India (`config.EQUAL_AREA_CRS`) and checked against geodesic areas, geoBoundaries' own statistics and published state areas. The `crop_area_within_land_area` check compares each district-year's crop area with its land area and classifies failures by likely cause (`mart.district_area_issue`): splits during 1997-2015, territory lost after 2015, or crop-data errors.
 - Known limit: a name match is not a territory match. Districts split after 2015 usually kept their name, so the 2021 polygon can be smaller than the district the data describes (Telangana went from 10 districts to 33). The geo report quantifies this.
 
 ## Data quality checks
