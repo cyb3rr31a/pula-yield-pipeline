@@ -65,6 +65,16 @@ def run(
     log.info("Pipeline finished: %s", ", ".join(n for n in STEPS if n in requested))
 
 
+@app.command("profile")
+def profile_cmd(verbose: bool = typer.Option(False, "--verbose", "-v")) -> None:
+    """Profile the raw layer and write reports/profile.md."""
+    from pula import profile  # noqa: PLC0415
+
+    _setup_logging(verbose)
+    with db.connect() as con:
+        profile.write_profile(con)
+
+
 @app.callback()
 def main() -> None:
     """Pula district yield pipeline."""
