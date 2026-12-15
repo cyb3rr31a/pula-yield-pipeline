@@ -63,9 +63,10 @@ def test_rerun_replaces_results(con, sample_csv):
     _build(con, sample_csv)
     run_checks(con)
     first = con.execute("SELECT * FROM dq.check_results ORDER BY check_order").fetchall()
+    flags = con.execute("SELECT * FROM dq.row_flags ORDER BY ALL").fetchall()
     run_checks(con)
     assert con.execute("SELECT * FROM dq.check_results ORDER BY check_order").fetchall() == first
-    assert con.execute("SELECT count(*) FROM dq.row_flags").fetchone()[0] == 1
+    assert con.execute("SELECT * FROM dq.row_flags ORDER BY ALL").fetchall() == flags
 
 
 def test_all_shipped_checks_parse():
@@ -103,14 +104,19 @@ def test_cli_exits_3_when_a_blocking_check_fails(monkeypatch, tmp_path, sample_c
         fh.write("Bihar,ARARIA,2030,Kharif,Maize,10,20\n")
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "cli.duckdb")
     monkeypatch.setattr(config, "CROP_CSV", sample_csv)
+    monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
 
     result = CliRunner().invoke(cli.app, ["run", "--steps", "ingest,clean,dq"])
     assert result.exit_code == cli.EXIT_DQ_BLOCKED
+    # The report is still written, and says why the load stopped.
+    report = (tmp_path / "reports" / "dq_report.md").read_text(encoding="utf-8")
+    assert "The load was blocked" in report and "year_and_season_valid" in report
 
 
 def test_cli_exits_0_on_clean_fixture(monkeypatch, tmp_path, sample_csv):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "cli.duckdb")
     monkeypatch.setattr(config, "CROP_CSV", sample_csv)
+    monkeypatch.setattr(config, "REPORTS_DIR", tmp_path / "reports")
 
     result = CliRunner().invoke(cli.app, ["run", "--steps", "ingest,clean,dq"])
     assert result.exit_code == 0, result.output
