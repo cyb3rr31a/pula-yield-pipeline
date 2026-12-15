@@ -19,6 +19,16 @@ Requires [uv](https://docs.astral.sh/uv/).
 
 Run a subset of steps with `--steps`, for example `uv run pula run --steps fetch,ingest`. Add `--simplified` to use the smaller geoBoundaries files.
 
+## Data quality checks
+
+Each check is a SQL file in `sql/dq/`. A header in the file gives its rule, severity (`block` or `warn`), action (`fix`, `flag` or `exclude`) and rationale, and the query returns the failing rows. The `dq` step stores counts and example rows in `dq.check_results`, and the failing row IDs in `dq.row_flags`. If a `block` check fails, the results are still saved, the pipeline stops before any later step, and it exits with code 3.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success (warnings may still be logged) |
+| 2 | A source file could not be fetched; the message says how to get it by hand |
+| 3 | A blocking data quality check failed; see `dq.check_results` |
+
 ## Tests
 
 ```powershell
