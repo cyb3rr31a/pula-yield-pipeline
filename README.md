@@ -30,6 +30,15 @@ Run a subset of steps with `--steps`, for example `uv run pula run --steps fetch
 
 No rows are deleted: all 246,091 source rows are in the fact table. `mart.v_yield_series` shows only the usable rows, with names instead of ids.
 
+## Districts and boundaries
+
+The `geo` step matches every crop-data district to geoBoundaries ADM2 polygons (2021) and writes [`reports/geo_report.md`](reports/geo_report.md) and [`reports/unmatched_districts.csv`](reports/unmatched_districts.csv).
+
+- Automatic matching (exact name, name without spaces, then fuzzy within the same state) places 606 of 652 districts (92.9%). Reviewed aliases in `sql/seeds/district_alias.csv` place the other 46, each with a reason: renames, districts that moved to Ladakh, two post-2015 splits mapped to their successor polygons, and one boundary-file error (Yanam).
+- `unmatched_districts.csv` lists every district automatic matching could not place, why, how it was resolved and how to resolve that type of failure.
+- Results are in `mart.district_geo_match` (one row per district and polygon) and `mart.boundary_district`.
+- Known limit: a name match is not a territory match. Districts split after 2015 usually kept their name, so the 2021 polygon can be smaller than the district the data describes (Telangana went from 10 districts to 33). The geo report quantifies this.
+
 ## Data quality checks
 
 The results are written to [`reports/dq_report.md`](reports/dq_report.md) on every run, including runs that a blocking check stops. The report ends with the three issues that would most distort a yield series used for insurance pricing.

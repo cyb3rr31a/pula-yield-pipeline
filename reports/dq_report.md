@@ -1,6 +1,6 @@
 # Data quality report: district crop production
 
-Generated 2026-12-15 10:35 UTC by `uv run pula run` from `crop_production.csv` (sha256 `5b2637058ca4…`, 246,091 rows). Check definitions live in `sql/dq/`; evidence behind the thresholds is in `reports/profile.md`.
+Generated 2026-12-15 11:10 UTC by `uv run pula run` from `crop_production.csv` (sha256 `5b2637058ca4…`, 246,091 rows). Check definitions live in `sql/dq/`; evidence behind the thresholds is in `reports/profile.md`.
 
 ## Summary
 
