@@ -50,18 +50,28 @@ def _step_mart(opts: dict) -> None:
         mart.build_mart(con)
 
 
+def _step_geo(opts: dict) -> None:
+    from pula import geo, geo_report  # noqa: PLC0415  (geopandas import is slow; only load it when needed)
+
+    _, adm2 = geo.load_boundaries()
+    with db.connect() as con:
+        geo.match_step(con, adm2)
+        geo_report.write_geo_report(con)
+
+
 def _step_report(opts: dict) -> None:
     with db.connect() as con:
         report.write_dq_report(con)
 
 
-# Steps run in this order. Task 7 adds geo.
+# Steps run in this order.
 STEPS: dict[str, Callable[[dict], None]] = {
     "fetch": _step_fetch,
     "ingest": _step_ingest,
     "clean": _step_clean,
     "dq": _step_dq,
     "mart": _step_mart,
+    "geo": _step_geo,
     "report": _step_report,
 }
 

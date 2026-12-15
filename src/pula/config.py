@@ -36,6 +36,11 @@ GEOBOUNDARIES_API = "https://www.geoboundaries.org/api/current/gbOpen/IND/{level
 BOUNDARY_LEVELS = ("ADM1", "ADM2")
 
 
+# Asia South Albers Equal Area Conic: preserves area across India, so polygon
+# areas in m^2 are meaningful (EPSG:4326 areas would be in square degrees).
+EQUAL_AREA_CRS = "ESRI:102028"
+
+
 def boundary_path(level: str) -> Path:
     return RAW_DIR / f"geoBoundaries-IND-{level}.geojson"
 

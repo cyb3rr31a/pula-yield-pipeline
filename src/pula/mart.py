@@ -15,8 +15,12 @@ from pula import config, db
 log = logging.getLogger(__name__)
 
 MART_SQL_DIR = config.SQL_DIR / "mart"
-# Reverse dependency order: dependants first.
+# Reverse dependency order: dependants first. The geo tables reference
+# dim_district, so they go before it (they are rebuilt by the geo step).
 DROP_ORDER = (
+    ("TABLE", "mart.district_geo_failure"),
+    ("TABLE", "mart.district_geo_match"),
+    ("TABLE", "mart.boundary_district"),
     ("VIEW", "mart.v_yield_series"),
     ("TABLE", "mart.fact_crop_production"),
     ("TABLE", "mart.dim_district"),
