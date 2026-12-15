@@ -51,12 +51,13 @@ def _step_mart(opts: dict) -> None:
 
 
 def _step_geo(opts: dict) -> None:
-    from pula import geo, geo_report  # noqa: PLC0415  (geopandas import is slow; only load it when needed)
+    from pula import area, geo, geo_report  # noqa: PLC0415  (geopandas import is slow; only load it when needed)
 
     _, adm2 = geo.load_boundaries()
     with db.connect() as con:
         geo.match_step(con, adm2)
-        geo_report.write_geo_report(con)
+        area.area_step(con, adm2)
+        geo_report.write_geo_report(con, extra_sections=area.report_sections(con, adm2))
 
 
 def _step_report(opts: dict) -> None:

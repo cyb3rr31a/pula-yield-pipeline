@@ -36,9 +36,16 @@ GEOBOUNDARIES_API = "https://www.geoboundaries.org/api/current/gbOpen/IND/{level
 BOUNDARY_LEVELS = ("ADM1", "ADM2")
 
 
-# Asia South Albers Equal Area Conic: preserves area across India, so polygon
-# areas in m^2 are meaningful (EPSG:4326 areas would be in square degrees).
-EQUAL_AREA_CRS = "ESRI:102028"
+# Albers equal-area conic centred on India (standard parallels 12N and 28N,
+# central meridian 80E). Equal-area, so polygon areas in m^2 are exact up to
+# floating point; checked against geodesic areas (max difference 0.0007%).
+# ESRI:102028 "Asia South Albers" is also equal-area but centred on 125E
+# (South-East Asia), so its shapes are more distorted over India.
+# Areas in EPSG:4326 would be in square degrees and meaningless.
+EQUAL_AREA_CRS = "+proj=aea +lat_0=24 +lon_0=80 +lat_1=12 +lat_2=28 +datum=WGS84 +units=m +no_defs"
+# Cross-dataset plausibility thresholds for crop area vs district land area.
+MAX_PEAK_SEASON_SHARE = 1.0   # land under crops in one season cannot exceed the land
+MAX_GROSS_CROPPED_SHARE = 2.0  # India's highest cropping intensity is ~1.9 (Punjab) on <90% net sown
 
 
 def boundary_path(level: str) -> Path:
