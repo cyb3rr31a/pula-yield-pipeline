@@ -19,6 +19,17 @@ Requires [uv](https://docs.astral.sh/uv/).
 
 Run a subset of steps with `--steps`, for example `uv run pula run --steps fetch,ingest`. Add `--simplified` to use the smaller geoBoundaries files.
 
+## The yield table
+
+`mart.fact_crop_production` has one row per district, crop year, season and crop.
+
+- **Primary key:** `(district_id, crop_year, season_id, crop_id)`, enforced by DuckDB. `district_id` identifies a district *within a state*, because six district names (for example AURANGABAD) exist in two states. `_row_id` is also unique and links each row back to the clean and raw layers.
+- **Units:** `area_ha` is in hectares. `production` is in `production_unit`, which is tonnes for most crops and bales or nuts for a few (see `sql/seeds/crop.csv`).
+- **Yield:** `yield_t_per_ha` is production ÷ area in **tonnes per hectare**. It is only filled when production is in tonnes and both values are positive.
+- **Which rows to use:** `in_yield_series = true` marks rows fit for pricing. Every other row has a `yield_status` giving the reason, for example `missing_production`, `non_tonne_unit`, `aggregate_crop`, `zero_or_negative_production`, or the id of a DQ check with action `exclude`. `dq_flags` lists every check a row failed.
+
+No rows are deleted: all 246,091 source rows are in the fact table. `mart.v_yield_series` shows only the usable rows, with names instead of ids.
+
 ## Data quality checks
 
 Each check is a SQL file in `sql/dq/`. A header in the file gives its rule, severity (`block` or `warn`), action (`fix`, `flag` or `exclude`) and rationale, and the query returns the failing rows. The `dq` step stores counts and example rows in `dq.check_results`, and the failing row IDs in `dq.row_flags`. If a `block` check fails, the results are still saved, the pipeline stops before any later step, and it exits with code 3.
@@ -28,6 +39,7 @@ Each check is a SQL file in `sql/dq/`. A header in the file gives its rule, seve
 | 0 | Success (warnings may still be logged) |
 | 2 | A source file could not be fetched; the message says how to get it by hand |
 | 3 | A blocking data quality check failed; see `dq.check_results` |
+| 4 | A step was run without its inputs (for example `mart` before a passing `dq` run) |
 
 ## Tests
 
@@ -44,5 +56,5 @@ The database follows the medallion pattern:
 | `raw` | Bronze | CSV as delivered, all text, plus lineage columns (`_row_id`, `_source_file`, `_source_sha256`, `_loaded_at`) |
 | `ref` | — | Reference tables loaded from the seed CSVs in `sql/seeds/` (season labels, crop units, plausibility bounds) |
 | `clean` | Silver | One row per raw row: typed, trimmed, names normalised into join keys, parse failures flagged |
-| `mart` | Gold | Fact and lookup tables with enforced keys and yield |
+| `mart` | Gold | Lookup tables (`dim_state`, `dim_district`, `dim_crop`, `dim_season`), `fact_crop_production`, and the `v_yield_series` view |
 | `dq` | — | Data quality check results |
