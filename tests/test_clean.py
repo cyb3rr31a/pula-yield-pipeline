@@ -68,6 +68,26 @@ def test_bad_numbers_become_null_with_flag(con, sample_csv):
     assert row["season"] == "Monsoon"  # unknown labels are kept for the DQ report
 
 
+@pytest.mark.parametrize(
+    "year, area, production",
+    [("2010.5", "0x10", "NaN"), ("10", "inf", "1e400"), (" 2010x", '"1,000"', "--5")],
+)
+def test_lenient_casts_are_rejected(con, sample_csv, year, area, production):
+    with sample_csv.open("a", newline="") as fh:
+        fh.write(f"Bihar,ARARIA,{year},Kharif,Maize,{area},{production}\n")
+    load_raw_crop(con, sample_csv)
+    build_clean(con)
+
+    row = _row(con, 6)
+    assert row["crop_year_unparsed"] and row["area_unparsed"] and row["production_unparsed"]
+
+
+def test_valid_number_formats_still_parse(cleaned):
+    assert _row(cleaned, 5)["area_ha"] == 9600.0      # "9.6E3"
+    assert _row(cleaned, 3)["area_ha"] == 1500.5      # "1500.5"
+    assert _row(cleaned, 1)["crop_year"] == 2000
+
+
 def test_rebuild_is_identical(cleaned):
     query = "SELECT * FROM clean.crop_production ORDER BY _row_id"
     first = cleaned.execute(query).fetchall()
