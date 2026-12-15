@@ -322,7 +322,9 @@ def report_sections(con: duckdb.DuckDBPyConnection, adm2: gpd.GeoDataFrame) -> l
     s.append(
         f"\nThe median district has {summary['median_peak_share'].iloc[0]:.0%} of its land under crops in its "
         "busiest season, which is in line with India's net sown area of a little over 40% of geographic area. "
-        "Every failure breaches the peak-season rule; none fails on gross area alone.\n"
+        + ("Every failure breaches the peak-season rule; none fails on gross area alone.\n"
+           if summary["gross_area_exceeds_limit_only"].iloc[0] == 0
+           else f"{summary['gross_area_exceeds_limit_only'].iloc[0]} district-years fail on gross area alone.\n")
     )
     s.append(
         "**Why districts fail.** Classified from each district's pattern over time "

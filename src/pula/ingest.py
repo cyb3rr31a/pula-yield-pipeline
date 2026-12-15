@@ -21,7 +21,11 @@ log = logging.getLogger(__name__)
 RAW_SQL = config.SQL_DIR / "raw" / "crop_production.sql"
 
 
-class SchemaError(ValueError):
+class DeliveryError(ValueError):
+    """The delivered file cannot be loaded; the previous raw load is kept."""
+
+
+class SchemaError(DeliveryError):
     """The delivered file does not have the columns we expect."""
 
 
@@ -64,7 +68,26 @@ def _table_exists(con: duckdb.DuckDBPyConnection, schema: str, table: str) -> bo
     )
 
 
-def load_raw_crop(con: duckdb.DuckDBPyConnection, csv_path: Path | None = None) -> LoadResult:
+def _check_row_count(staged: int, previous: int | None, name: str, allow_row_drop: bool) -> None:
+    """Refuse a delivery that would silently shrink the raw layer.
+
+    An empty file, or one much smaller than the last load, is far more often a
+    truncated download or a broken export than a real change, and replacing raw
+    with it would quietly empty every layer downstream.
+    """
+    if staged == 0:
+        raise DeliveryError(f"{name} has a header but no data rows; the previous raw load was kept.")
+    if previous and not allow_row_drop and staged < (1 - config.MAX_ROW_DROP) * previous:
+        raise DeliveryError(
+            f"{name} has {staged:,} rows, {100 * (1 - staged / previous):.0f}% fewer than the previous load "
+            f"({previous:,}). This usually means a truncated file. The previous raw load was kept; re-run with "
+            "--allow-row-drop if the smaller delivery is intended."
+        )
+
+
+def load_raw_crop(
+    con: duckdb.DuckDBPyConnection, csv_path: Path | None = None, allow_row_drop: bool = False
+) -> LoadResult:
     csv_path = Path(csv_path or config.CROP_CSV)
     if not csv_path.exists():
         raise FileNotFoundError(f"{csv_path} not found. Run the fetch step first.")
@@ -92,6 +115,8 @@ def load_raw_crop(con: duckdb.DuckDBPyConnection, csv_path: Path | None = None) 
         columns = [row[0] for row in con.execute("DESCRIBE _stage_crop_production").fetchall()]
         if columns != config.CROP_COLUMNS:
             raise SchemaError(f"Unexpected columns in {csv_path.name}: {columns}; expected {config.CROP_COLUMNS}")
+        staged = con.execute("SELECT count(*) FROM _stage_crop_production").fetchone()[0]
+        _check_row_count(staged, last[1] if last else None, csv_path.name, allow_row_drop)
 
         con.execute(RAW_SQL.read_text(), {"source_file": csv_path.name, "sha256": sha})
         rows = con.execute("SELECT count(*) FROM raw.crop_production").fetchone()[0]

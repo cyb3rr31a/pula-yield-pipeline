@@ -23,15 +23,21 @@ def _setup(con):
         "t(shape_id, boundary_state, land_area_ha)"
     )
     con.execute("CREATE TABLE mart.district_geo_match AS SELECT * FROM (VALUES (1, 'a'), (2, 'b')) t(district_id, shape_id)")
+    con.execute("CREATE TABLE mart.dim_crop AS SELECT * FROM (VALUES (1, false), (2, true)) t(crop_id, is_aggregate)")
     # BIG 2000: Kharif 500 + Rabi 400 + Whole Year 100 -> peak 600/1000, gross 1000/1000: passes.
-    # SMALL 2000: Kharif 80 + Whole Year 30 -> peak 110/100: fails. A duplicate Whole Year row is ignored.
+    # SMALL 2000: Kharif 80 + Whole Year 30 -> peak 110/100: fails. Ignored: an aggregate crop, a
+    # duplicate Whole Year row, and a duplicate Whole Year row whose yield_status says something else
+    # (missing production) - only its DQ flag shows it is a duplicate.
     con.execute(
         """
         CREATE TABLE mart.fact_crop_production AS SELECT * FROM (VALUES
-            (1, 2000, 1, 500.0, 'ok'), (1, 2000, 4, 400.0, 'ok'), (1, 2000, 6, 100.0, 'ok'),
-            (2, 2000, 1, 80.0, 'ok'), (2, 2000, 6, 30.0, 'missing_production'),
-            (2, 2000, 6, 999.0, 'whole_year_not_sum_of_seasons'), (2, 2000, 4, 999.0, 'aggregate_crop')
-        ) t(district_id, crop_year, season_id, area_ha, yield_status)
+            (1, 2000, 1, 1, 500.0, []::VARCHAR[]), (1, 2000, 4, 1, 400.0, []::VARCHAR[]),
+            (1, 2000, 6, 1, 100.0, []::VARCHAR[]),
+            (2, 2000, 1, 1, 80.0, []::VARCHAR[]), (2, 2000, 6, 1, 30.0, ['production_present']),
+            (2, 2000, 6, 1, 999.0, ['whole_year_not_sum_of_seasons']),
+            (2, 2000, 6, 1, 999.0, ['production_present', 'whole_year_not_sum_of_seasons']),
+            (2, 2000, 4, 2, 999.0, []::VARCHAR[])
+        ) t(district_id, crop_year, season_id, crop_id, area_ha, dq_flags)
         """
     )
 

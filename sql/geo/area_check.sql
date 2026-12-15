@@ -26,11 +26,16 @@ WITH land AS (
     GROUP BY 1
 ),
 by_season AS (
+    -- Use the crop and the DQ flag directly, not yield_status: yield_status records only the
+    -- first reason a row is out of the yield series, so a duplicate Whole Year row that is also
+    -- missing production (or not in tonnes) would otherwise be counted twice.
     SELECT f.district_id, f.crop_year, s.is_whole_year, s.season, sum(f.area_ha) AS area_ha
     FROM mart.fact_crop_production AS f
     JOIN mart.dim_season AS s USING (season_id)
+    JOIN mart.dim_crop   AS k USING (crop_id)
     WHERE f.area_ha > 0
-      AND f.yield_status NOT IN ('aggregate_crop', 'whole_year_not_sum_of_seasons')
+      AND NOT k.is_aggregate
+      AND NOT list_contains(f.dq_flags, 'whole_year_not_sum_of_seasons')
     GROUP BY ALL
 ),
 district_year AS (

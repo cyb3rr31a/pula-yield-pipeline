@@ -15,7 +15,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-from pula import config
+from pula import config, state
 from pula.markdown import md_table
 
 log = logging.getLogger(__name__)
@@ -32,6 +32,21 @@ def _table_exists(con: duckdb.DuckDBPyConnection, schema: str, table: str) -> bo
         "SELECT count(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = ?",
         [schema, table],
     ).fetchone()[0] > 0
+
+
+def _current(con: duckdb.DuckDBPyConnection, step: str, table: str) -> bool:
+    """True if mart.<table> exists and was built from the current inputs.
+
+    When the pipeline is run through the CLI, meta.step_state says whether the
+    step is current (a re-run of an earlier step makes it stale). Code that calls
+    the build functions directly (tests, notebooks) has no step state, so the
+    table's existence is enough.
+    """
+    if not _table_exists(con, "mart", table):
+        return False
+    if not _table_exists(con, "meta", "step_state"):
+        return True
+    return state.is_current(con, step)
 
 
 def _scalar(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None, default=0):
@@ -57,7 +72,7 @@ def _summary(con, results: pd.DataFrame, total: int) -> list[str]:
             + ", ".join(f"`{c}`" for c in blocked["check_id"])
             + ". The mart was not rebuilt.\n"
         )
-    elif _table_exists(con, "mart", "fact_crop_production"):
+    elif _current(con, "mart", "fact_crop_production"):
         in_series = _scalar(con, "SELECT count(*) FROM mart.fact_crop_production WHERE in_yield_series")
         s.append(
             f"All blocking checks passed. {total:,} rows were loaded; {in_series:,} ({_pct(in_series, total)}) "
@@ -81,7 +96,7 @@ def _summary(con, results: pd.DataFrame, total: int) -> list[str]:
 
 
 def _yield_effect(con) -> list[str]:
-    if not _table_exists(con, "mart", "fact_crop_production"):
+    if not _current(con, "mart", "fact_crop_production"):
         return []
     df = con.execute(
         """
@@ -185,7 +200,7 @@ def _top_three(con, results: pd.DataFrame, total: int) -> list[str]:
     ).fetchone()
     whole_year = _failing(results, "whole_year_not_sum_of_seasons")
     splits = area_years = None
-    if _table_exists(con, "mart", "district_area_issue"):
+    if _current(con, "geo", "district_area_issue"):
         splits = _scalar(con, "SELECT count(*) FROM mart.district_area_issue WHERE likely_cause = 'split_during_data_period'")
         area_years = _scalar(con, "SELECT count(*) FROM mart.district_area_check WHERE issue IS NOT NULL")
 
