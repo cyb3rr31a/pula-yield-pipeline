@@ -1,0 +1,74 @@
+"""Command line entry point: `uv run pula run`."""
+
+from __future__ import annotations
+
+import logging
+from typing import Callable
+
+import typer
+
+from pula import config, db, fetch, ingest
+
+app = typer.Typer(add_completion=False, help="Pula district yield pipeline.")
+log = logging.getLogger("pula")
+
+
+def _setup_logging(verbose: bool) -> None:
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else logging.INFO,
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+
+
+def _step_fetch(opts: dict) -> None:
+    fetch.fetch_crop_csv(force=opts["force_fetch"])
+    fetch.fetch_boundaries(simplified=opts["simplified"], force=opts["force_fetch"])
+
+
+def _step_ingest(opts: dict) -> None:
+    with db.connect() as con:
+        ingest.load_raw_crop(con, config.CROP_CSV)
+
+
+# Steps run in this order. Later tasks add clean, dq, mart, geo, report.
+STEPS: dict[str, Callable[[dict], None]] = {
+    "fetch": _step_fetch,
+    "ingest": _step_ingest,
+}
+
+
+@app.command()
+def run(
+    steps: str = typer.Option(",".join(STEPS), help="Comma-separated steps to run, in pipeline order."),
+    simplified: bool = typer.Option(False, help="Use simplified geoBoundaries geometry (smaller, faster)."),
+    force_fetch: bool = typer.Option(False, help="Re-download source files even if present."),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+) -> None:
+    """Run the pipeline end to end, or a subset of steps."""
+    _setup_logging(verbose)
+    requested = [s.strip() for s in steps.split(",") if s.strip()]
+    unknown = [s for s in requested if s not in STEPS]
+    if unknown:
+        raise typer.BadParameter(f"Unknown steps {unknown}. Choose from {list(STEPS)}")
+
+    opts = {"simplified": simplified, "force_fetch": force_fetch}
+    for name in STEPS:  # pipeline order, regardless of the order given on the command line
+        if name not in requested:
+            continue
+        log.info("== step: %s", name)
+        try:
+            STEPS[name](opts)
+        except fetch.FetchError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(code=2) from exc
+    log.info("Pipeline finished: %s", ", ".join(n for n in STEPS if n in requested))
+
+
+@app.callback()
+def main() -> None:
+    """Pula district yield pipeline."""
+
+
+if __name__ == "__main__":
+    app()
