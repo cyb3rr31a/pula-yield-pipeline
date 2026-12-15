@@ -11,13 +11,20 @@ import logging
 import duckdb
 
 from pula import config, db
+from pula.state import PreconditionError
 
 log = logging.getLogger(__name__)
 
 MART_SQL_DIR = config.SQL_DIR / "mart"
-# Reverse dependency order: dependants first. The geo tables reference
-# dim_district, so they go before it (they are rebuilt by the geo step).
+# Reverse dependency order: dependants first. Everything the geo step derives
+# from the mart is dropped too, so it can never outlive the mart it came from;
+# the geo step rebuilds it. The geo match tables reference dim_district, so they
+# go before it.
 DROP_ORDER = (
+    ("TABLE", "mart.rice_yield_district"),
+    ("TABLE", "mart.district_area_issue"),
+    ("TABLE", "mart.state_area_check"),
+    ("TABLE", "mart.district_area_check"),
     ("TABLE", "mart.district_geo_failure"),
     ("TABLE", "mart.district_geo_match"),
     ("TABLE", "mart.boundary_district"),
@@ -30,7 +37,7 @@ DROP_ORDER = (
 )
 
 
-class MartPreconditionError(RuntimeError):
+class MartPreconditionError(PreconditionError):
     """The mart cannot be built from the current clean/dq state."""
 
 
