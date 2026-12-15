@@ -201,13 +201,15 @@ def match_districts(
 
     matches: list[dict] = []
     unmatched: list[dict] = []
-    claimed: set[str] = set()
+    claimed: dict[str, tuple[int, str]] = {}  # shape_id -> (district_id, method)
     done: set[int] = set()
 
     def claim(district_id: int, shape_ids: list[str], method: str, score: float = 100.0) -> None:
         for shape_id in shape_ids:
+            if shape_id in claimed:  # callers check first; this guards the UNIQUE constraint
+                raise ValueError(f"Polygon {shape_id} would be matched to districts {claimed[shape_id][0]} and {district_id}")
             matches.append({"district_id": district_id, "shape_id": shape_id, "match_method": method, "match_score": score})
-            claimed.add(shape_id)
+            claimed[shape_id] = (district_id, method)
         done.add(district_id)
 
     def fail(district_id: int, reason: str, candidate: str | None = None, score: float | None = None) -> None:
@@ -225,6 +227,9 @@ def match_districts(
             if not ids or len(ids) > 1:
                 raise ValueError(f"district_alias.csv: {a.boundary_key!r} does not identify one polygon "
                                  f"in {a.boundary_state_key or row.boundary_state_key}")
+            if ids[0] in claimed:
+                raise ValueError(f"district_alias.csv: {a.boundary_key!r} is aliased to two districts "
+                                 f"({claimed[ids[0]][0]} and {row.district_id})")
             targets += ids
         claim(row.district_id, targets, "alias_split" if len(targets) > 1 else "alias")
 
@@ -248,6 +253,11 @@ def match_districts(
             else:
                 pending.append(row)
                 continue
+            if len(found) == 1 and found[0] in claimed and claimed[found[0]][1].startswith("alias"):
+                # An alias has taken the polygon this district matches by name: the alias is almost
+                # certainly wrong, and silently dropping this district would hide it.
+                raise ValueError(f"district_alias.csv: the alias for district {claimed[found[0]][0]} takes "
+                                 f"polygon {row.district_key!r}, which district {row.district_id} matches by name")
             if len(found) > 1 or found[0] in claimed:
                 fail(row.district_id, "ambiguous_multiple_candidates" if len(found) > 1 else "candidate_already_claimed",
                      row.district_key, 100.0)
@@ -256,7 +266,10 @@ def match_districts(
 
         all_names = {fuzzy_key(k): k for k in polys["shape_key"]}
         free = polys[~polys["shape_id"].isin(claimed)]
-        free_names = {fuzzy_key(k): (sid, k) for k, sid in zip(free["shape_key"], free["shape_id"])}
+        # Several free polygons can share a fuzzy key (same name twice in a state): keep all of them.
+        free_names: dict[str, list[tuple[str, str]]] = {}
+        for k, sid in zip(free["shape_key"], free["shape_id"]):
+            free_names.setdefault(fuzzy_key(k), []).append((sid, k))
         proposals = []
         for row in pending:
             query = fuzzy_key(row.district_key)
@@ -266,10 +279,13 @@ def match_districts(
                 reason = "candidate_already_claimed" if best_any and best_any[1] >= threshold else "below_fuzzy_threshold"
                 fail(row.district_id, reason, all_names[best_any[0]] if best_any else None,
                      round(best_any[1], 1) if best_any else None)
-            elif len(ranked) > 1 and ranked[0][1] - ranked[1][1] < AMBIGUITY_MARGIN:
-                fail(row.district_id, "ambiguous_multiple_candidates", free_names[ranked[0][0]][1], round(ranked[0][1], 1))
+            elif len(free_names[ranked[0][0]]) > 1 or (
+                len(ranked) > 1 and ranked[0][1] - ranked[1][1] < AMBIGUITY_MARGIN
+            ):
+                fail(row.district_id, "ambiguous_multiple_candidates", free_names[ranked[0][0]][0][1],
+                     round(ranked[0][1], 1))
             else:
-                shape_id, name = free_names[ranked[0][0]]
+                shape_id, name = free_names[ranked[0][0]][0]
                 proposals.append((row.district_id, shape_id, round(ranked[0][1], 1), name))
 
         # Two districts proposing the same polygon: the higher score wins.
@@ -307,7 +323,9 @@ def failure_log(automatic: MatchResult, final: MatchResult, aliases: dict, crop:
     keys = crop.set_index("district_id")[["state_key", "district_key"]]
     resolved = final.matches.groupby("district_id")["match_method"].first()
     rows = []
-    for r in automatic.unmatched.itertuples(index=False):
+    # Districts unmatched only in the final pass (possible if aliases change what is free) must not vanish.
+    extra = final.unmatched[~final.unmatched["district_id"].isin(automatic.unmatched["district_id"])]
+    for r in pd.concat([automatic.unmatched, extra], ignore_index=True).itertuples(index=False):
         state_key, district_key = keys.loc[r.district_id]
         alias = aliases.get((state_key, district_key))
         rows.append({
@@ -402,6 +420,10 @@ def write_unmatched_csv(con: duckdb.DuckDBPyConnection, path: Path | None = None
 def match_step(con: duckdb.DuckDBPyConnection, adm2: gpd.GeoDataFrame) -> tuple[MatchResult, MatchResult]:
     crop = con.execute(CROP_DISTRICTS_SQL).df()
     state_aliases, district_aliases = load_state_aliases(), load_district_aliases()
+    known = set(zip(crop["state_key"], crop["district_key"]))
+    for state_key, district_key in sorted(set(district_aliases) - known):
+        log.warning("district_alias.csv: no crop district %s / %s; check the spelling (row ignored)",
+                    state_key, district_key)
     automatic = match_districts(crop, adm2, state_aliases, {})
     final = match_districts(crop, adm2, state_aliases, district_aliases)
     failures = failure_log(automatic, final, district_aliases, crop)
