@@ -1,6 +1,6 @@
 # Geospatial report: districts and boundaries
 
-Generated 2026-12-15 12:02 UTC by `uv run pula run`. Boundaries: geoBoundaries gbOpen IND ADM2 (boundary year 2021, source Pathways Data Pvt. Ltd., lgdirectory.gov.in, full geometry).
+Generated 2026-12-15 12:15 UTC by `uv run pula run`. Boundaries: geoBoundaries gbOpen IND ADM2 (boundary year 2021, source Pathways Data Pvt. Ltd., lgdirectory.gov.in, full geometry).
 
 ## Match rate
 
@@ -31,8 +31,8 @@ All of them are listed in `reports/unmatched_districts.csv` with the reason, the
 | reason | districts | resolved | examples |
 |---|---|---|---|
 | renamed_or_spelling | 41 | 41 | 24 PARAGANAS NORTH, 24 PARAGANAS SOUTH, AGAR MALWA, AMROHA, BEED, BENGALURU URBAN, ... |
-| moved_to_another_state | 2 | 2 | KARGIL, LEH LADAKH |
 | split_after_data_period | 2 | 2 | KARBI ANGLONG, WARANGAL |
+| moved_to_another_state | 2 | 2 | KARGIL, LEH LADAKH |
 | boundary_state_assignment_error | 1 | 1 | YANAM |
 
 ## A name match is not a territory match
@@ -194,6 +194,77 @@ Mahe (Puducherry) is the most extreme single case: up to 14,858 ha of crops in o
 2. Cause 1 does matter for pricing: a district split during the period has a series whose early years cover more land than its later years. Its long-run average mixes two territories and should be rebuilt from the parent and child series, or start at the split.
 3. Wherever area is used as a weight or exposure measure, shrunken 2021 polygons overstate cropping intensity. The fix is boundaries from the data period (Census 2011 districts) or an LGD parent-child crosswalk.
 4. The isolated and recurring failures (state-years such as Madhya Pradesh 2009, Odisha 2012 and Tamil Nadu 1998-2000, and Mahe) should go back to the partner. If the areas are inflated, the yields in those rows are understated, which would look like a bad year to an index product.
+
+## Rice yield 2010-2014 (Part C output)
+
+`outputs/rice_yield_2010_2014.gpkg` has one feature per 2021 district polygon (layer `rice_yield_2010_2014`, EPSG:4326, full geometry) plus a `states` layer; `reports/rice_yield_map.png` maps it. For each crop district, each year's yield is total rice production / total rice area over that year's seasons (area-weighted), and the five annual yields are averaged. Only rows in the yield series are used, so no unit, zero, duplicate or implausible values reach the map.
+
+| data_status | polygons | meaning |
+|---|---|---|
+| ok | 506 | Matched district with rice yields in at least 3 of the 5 years. |
+| no_crop_district | 81 | No crop-data district for this polygon (created after 2015, or outside the data). |
+| no_rice_in_series | 77 | Matched district, but no 2010-2014 rice row passed the data quality rules. |
+| low_coverage | 67 | Rice yields in fewer than 3 of the 5 years; shown hatched on the map. |
+| parent_value_on_successor | 4 | District split after 2015; each successor polygon shows the parent's value. |
+
+
+575 crop districts have a value. Median 2.15 t/ha, range 0.12 to 5.15 t/ha. 100 districts include at least one year flagged as a statistical outlier in its own series; those years are kept (they may be real bad years) and counted in `years_with_outlier_flag`.
+
+
+67 districts have fewer than 3 years of rice yield in the window. They are concentrated in states with thin reporting in 2010-2014 (Rajasthan (21), Jammu and Kashmir (19), Himachal Pradesh (11), Meghalaya (4), Maharashtra (4), Andaman and Nicobar Islands (3)); Rajasthan and Himachal Pradesh, for example, stop reporting after 2010. Their averages rest on one or two years and should not be used for pricing without more data.
+
+
+Highest and lowest averages among districts with at least 3 years:
+
+| crop_state | crop_district | rice_yield_t_ha | n_years | min_annual_yield_t_ha | max_annual_yield_t_ha | mean_rice_area_ha |
+|---|---|---|---|---|---|---|
+| Tamil Nadu | DINDIGUL | 5.019 | 4 | 3.251 | 6.084 | 12,804 |
+| Tamil Nadu | KANNIYAKUMARI | 4.929 | 4 | 4.663 | 5.423 | 14,909 |
+| Tamil Nadu | TIRUNELVELI | 4.890 | 4 | 4.023 | 5.828 | 68,543 |
+| Tamil Nadu | THENI | 4.718 | 4 | 4.065 | 5.370 | 13,228 |
+| Punjab | SANGRUR | 4.570 | 5 | 4.336 | 4.727 | 273,200 |
+
+
+
+| crop_state | crop_district | rice_yield_t_ha | n_years | min_annual_yield_t_ha | max_annual_yield_t_ha | mean_rice_area_ha |
+|---|---|---|---|---|---|---|
+| Maharashtra | SOLAPUR | 0.264 | 5 | 0.250 | 0.286 | 520 |
+| Maharashtra | OSMANABAD | 0.322 | 5 | 0.191 | 0.489 | 11,920 |
+| Maharashtra | PARBHANI | 0.326 | 4 | 0.071 | 0.450 | 1,950 |
+| Maharashtra | NANDED | 0.409 | 5 | 0.125 | 0.525 | 2,960 |
+| Maharashtra | HINGOLI | 0.434 | 3 | 0.333 | 0.636 | 766.667 |
+
+
+The lowest averages are all in Maharashtra, where rice is a minor crop in these districts. Averages below 0.5 t/ha are well under any irrigated or rainfed norm and should be confirmed with the partner before pricing. State medians (states with at least 3 such districts):
+
+| crop_state | districts | median_t_ha |
+|---|---|---|
+| Tamil Nadu | 31 | 4.120 |
+| Punjab | 22 | 3.870 |
+| Andhra Pradesh | 13 | 3.310 |
+| Puducherry | 3 | 3.050 |
+| Telangana | 9 | 3 |
+| Tripura | 8 | 2.840 |
+| Haryana | 20 | 2.820 |
+| West Bengal | 18 | 2.720 |
+| Karnataka | 30 | 2.720 |
+| Kerala | 14 | 2.560 |
+| Uttar Pradesh | 75 | 2.300 |
+| Gujarat | 16 | 2.220 |
+| Nagaland | 11 | 2.110 |
+| Assam | 27 | 2.070 |
+| Bihar | 38 | 2.020 |
+| Meghalaya | 7 | 1.870 |
+| Sikkim | 4 | 1.810 |
+| Chhattisgarh | 27 | 1.660 |
+| Odisha | 30 | 1.500 |
+| Uttarakhand | 13 | 1.410 |
+| Maharashtra | 25 | 1.280 |
+| Madhya Pradesh | 48 | 1.250 |
+| Arunachal Pradesh | 16 | 1.240 |
+
+
+The ordering is plausible: Tamil Nadu, Punjab and Andhra Pradesh, where rice is largely irrigated, come first, and the rainfed central and western states come last. This is a sense check, not a validation against official state yields.
 
 ## Fuzzy matches (for review)
 

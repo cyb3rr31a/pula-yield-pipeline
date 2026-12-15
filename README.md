@@ -38,6 +38,7 @@ The `geo` step matches every crop-data district to geoBoundaries ADM2 polygons (
 - `unmatched_districts.csv` lists every district automatic matching could not place, why, how it was resolved and how to resolve that type of failure.
 - Results are in `mart.district_geo_match` (one row per district and polygon) and `mart.boundary_district`.
 - Land area per polygon is computed in an Albers equal-area projection centred on India (`config.EQUAL_AREA_CRS`) and checked against geodesic areas, geoBoundaries' own statistics and published state areas. The `crop_area_within_land_area` check compares each district-year's crop area with its land area and classifies failures by likely cause (`mart.district_area_issue`): splits during 1997-2015, territory lost after 2015, or crop-data errors.
+- Rice yield 2010-2014: [`outputs/rice_yield_2010_2014.gpkg`](outputs/) (one feature per 2021 district polygon, with `rice_yield_t_ha`, `n_years`, `data_status` and the matched crop district; plus a `states` layer) and [`reports/rice_yield_map.png`](reports/rice_yield_map.png). Each year's yield is area-weighted across seasons, then averaged over the five years, using only rows in the yield series.
 - Known limit: a name match is not a territory match. Districts split after 2015 usually kept their name, so the 2021 polygon can be smaller than the district the data describes (Telangana went from 10 districts to 33). The geo report quantifies this.
 
 ## Data quality checks
