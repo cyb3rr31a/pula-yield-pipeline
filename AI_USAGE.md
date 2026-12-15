@@ -67,6 +67,21 @@ The agent generated most of the code, so the useful question is how its output w
 - **Kept or changed:** Dagster with partitioned assets, Postgres/PostGIS for serving, and a release table pinned by pricing. *[Edit this line with any changes you made.]*
 - **How checked:** the cost figures are order-of-magnitude list prices and are labelled that way in the document. They were not checked against an AWS quote.
 
+## Code review
+
+- **Asked:** a separate review agent, with no memory of how the code was written, to review the whole repository for unhandled edge cases. It confirmed each finding by reading the code, running read-only queries against the database or running small scripts.
+- **Fixed**, each with tests, on the `dev` branch:
+  - A header-only or truncated CSV used to replace the raw table. It is now refused (exit code 5).
+  - Two aliases could claim one polygon, or an alias could take another district's exact match, and that district would disappear from the outputs without warning. Both cases now fail loudly.
+  - Re-running one step (for example `--steps dq`) left later layers built from old inputs. Steps now record their state, refuse stale inputs (exit code 4), and the report leaves out stale sections.
+  - The outlier check skipped 456 series where most years repeat the same yield. It now scores them, which flags 238 more rows.
+  - Unparseable production values weren't counted by any check. They are now part of `production_present`.
+  - `TRY_CAST` accepted `2010.5` as year 2011, `0x10` as 16, and `NaN`/`inf` as numbers. These are now flagged as unparsed.
+  - The SQL and Python name normalisers disagreed on non-ASCII punctuation such as an en dash.
+  - The land-area check could count a duplicate Whole Year row twice.
+  - The geo report wrongly said the "DATA NOT AVAILABLE" polygon is left out of the layer.
+- **Deferred** (listed under "What I would do next" in the README): atomic downloads and GeoPackage writes, persistent surrogate ids, and report sentences that name specific districts.
+
 ## Not done with AI
 
 Most of the design decisions were made by me

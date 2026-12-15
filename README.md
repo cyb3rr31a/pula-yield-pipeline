@@ -23,7 +23,8 @@ Options: `--steps fetch,ingest,clean,dq,mart,geo,report` runs a subset (always i
 | 0 | Success (warnings may still be logged) |
 | 2 | A source file could not be fetched; the message says how to get it by hand |
 | 3 | A blocking data quality check failed; `reports/dq_report.md` explains which |
-| 4 | A step was run without its inputs (for example `mart` before a passing `dq` run) |
+| 4 | A step was run on missing or stale inputs (for example `geo` after `dq` was re-run but `mart` was not). The message says which steps to run |
+| 5 | The crop CSV was refused: no data rows, or more than 20% fewer rows than the previous load (pass `--allow-row-drop` if intended). The previous raw load is kept |
 
 ## What it produces
 
@@ -62,6 +63,8 @@ The database (`data/pula.duckdb`) follows the medallion pattern; the schema name
 - **Nothing is deleted.** `mart.v_yield_series` shows the usable rows with names instead of ids.
 
 **Idempotency.** The raw load is skipped if the file's checksum hasn't changed. Every later layer is rebuilt from the layer below inside a transaction. Running the pipeline twice gives identical tables, GeoPackage and reports (apart from the timestamp line in each report).
+
+**Running steps on their own.** `meta.step_state` records which layers are current. Re-running a step marks every later step stale. A step refuses to run on stale inputs, with exit code 4. The DQ report leaves out sections whose layer is stale, so `--steps dq,report` never mixes new check results with an old mart.
 
 **Data quality.** 16 checks. Each is a SQL file in `sql/dq/` with its rule, severity, action and rationale in a header. The crop-area check needs polygons, so it is the 16th and runs in the geo step. A failing `block` check stops the pipeline with exit code 3, after writing the report.
 
@@ -107,3 +110,8 @@ Approximate wall-clock time, from the commit history (work was done with an AI a
 4. **Confirm the flagged items with the partner:** the clustered zero-production state-years, state-years with inflated areas (Madhya Pradesh 2009, Odisha 2012, Mahe), and rice yields below 0.5 t/ha.
 5. **Add a release table and a diff against the previous release**, as in `DESIGN.md`, plus a Dockerfile and a Dagster job wrapping the existing steps.
 6. **Replace the recalled reference areas** with values taken from the Census tables.
+7. **Harden the remaining edge cases** a code review found but I left as known limits:
+   - Downloads and the GeoPackage aren't written atomically. An interrupted fetch can leave a file that looks complete, and a GeoPackage open in QGIS on Windows blocks the rewrite.
+   - Surrogate ids are renumbered on each build (`DESIGN.md` describes a persistent key map).
+   - A few report sentences name specific districts or states and would need rewording for a different delivery.
+   - There are no tests for the download step or the end-to-end geo step.
