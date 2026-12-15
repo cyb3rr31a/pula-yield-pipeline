@@ -1,0 +1,49 @@
+state,crop_district,boundary_district,boundary_state,reason,note
+Andhra Pradesh,KADAPA,Kadapa(YSR),,renamed_or_spelling,Renamed YSR Kadapa in 2010.
+Andhra Pradesh,SPSR NELLORE,Sri Potti Sriramulu Nellore,,renamed_or_spelling,SPSR is the abbreviation.
+Assam,KAMRUP METRO,Kamrup Metropolitan,,renamed_or_spelling,
+Assam,KARBI ANGLONG,Karbi Anglong East,,split_after_data_period,West Karbi Anglong was carved out in 2016; the crop series covers both.
+Assam,KARBI ANGLONG,Karbi Anglong West,,split_after_data_period,See Karbi Anglong East.
+Chhattisgarh,DANTEWADA,Dakshin Bastar Dantewada,,renamed_or_spelling,Official name.
+Chhattisgarh,KABIRDHAM,Kabeerdham,,renamed_or_spelling,
+Chhattisgarh,KANKER,Uttar Bastar Kanker,,renamed_or_spelling,Official name.
+Chhattisgarh,KOREA,Koriya,,renamed_or_spelling,
+Gujarat,DANG,The Dangs,,renamed_or_spelling,
+Jammu and Kashmir,KARGIL,Kargil,Ladakh,moved_to_another_state,Part of the Union Territory of Ladakh since October 2019.
+Jammu and Kashmir,LEH LADAKH,Leh(Ladakh),Ladakh,moved_to_another_state,Part of the Union Territory of Ladakh since October 2019.
+Jammu and Kashmir,POONCH,Punch,,renamed_or_spelling,
+Jammu and Kashmir,SHOPIAN,Shupiyan,,renamed_or_spelling,
+Jharkhand,EAST SINGHBUM,Purbi Singhbhum,,renamed_or_spelling,Purbi = East.
+Jharkhand,WEST SINGHBHUM,Pashchimi Singhbhum,,renamed_or_spelling,Pashchimi = West.
+Karnataka,BENGALURU URBAN,Bangalore,,renamed_or_spelling,Bangalore Rural is a separate polygon and matches exactly.
+Madhya Pradesh,AGAR MALWA,Agar,,renamed_or_spelling,Created from Shajapur in 2013.
+Madhya Pradesh,KHANDWA,Khandwa (East Nimar),,renamed_or_spelling,
+Madhya Pradesh,KHARGONE,Khargone (West Nimar),,renamed_or_spelling,
+Madhya Pradesh,NARSINGHPUR,Narsimhapur,,renamed_or_spelling,
+Maharashtra,BEED,Bid,,renamed_or_spelling,
+Maharashtra,RAIGAD,Raigarh,,renamed_or_spelling,Maharashtra's Raigad; a different Raigarh exists in Chhattisgarh.
+Odisha,BOUDH,Baudh,,renamed_or_spelling,
+Odisha,DEOGARH,Debagarh,,renamed_or_spelling,
+Odisha,SONEPUR,Subarnapur,,renamed_or_spelling,Sonepur is the district headquarters.
+Puducherry,PONDICHERRY,Puducherry,,renamed_or_spelling,Renamed in 2006.
+Puducherry,YANAM,Yanam,Andhra Pradesh,boundary_state_assignment_error,"Yanam is an enclave of Puducherry inside Andhra Pradesh. In the ADM1 file the Andhra Pradesh polygon covers it, so the spatial state assignment puts the Yanam district polygon in Andhra Pradesh."
+Punjab,NAWANSHAHR,Shahid Bhagat Singh Nagar,,renamed_or_spelling,Renamed in 2008.
+Punjab,S.A.S NAGAR,Sahibzada Ajit Singh Nagar,,renamed_or_spelling,S.A.S is the abbreviation (Mohali).
+Rajasthan,DHOLPUR,Dhaulpur,,renamed_or_spelling,
+Tamil Nadu,TUTICORIN,Thoothukkudi,,renamed_or_spelling,
+Telangana,WARANGAL,Warangal (R),,split_after_data_period,Split into Warangal Rural and Warangal Urban in 2016.
+Telangana,WARANGAL,Warangal (U),,split_after_data_period,See Warangal (R).
+Tripura,SEPAHIJALA,Sipahijula,,renamed_or_spelling,
+Uttar Pradesh,AMROHA,Jyotiba Phule Nagar,,renamed_or_spelling,geoBoundaries uses the former name.
+Uttar Pradesh,HATHRAS,Mahamaya Nagar,,renamed_or_spelling,geoBoundaries uses the former name.
+Uttar Pradesh,KASGANJ,Kanshiram Nagar,,renamed_or_spelling,geoBoundaries uses the former name.
+Uttar Pradesh,SANT RAVIDAS NAGAR,Sant Ravidas Nagar (Bhadohi),,renamed_or_spelling,
+Uttarakhand,PAURI GARHWAL,Garhwal,,renamed_or_spelling,
+West Bengal,24 PARAGANAS NORTH,North Twenty Four Parganas,,renamed_or_spelling,
+West Bengal,24 PARAGANAS SOUTH,South Twenty Four Parganas,,renamed_or_spelling,
+West Bengal,COOCHBEHAR,Koch Bihar,,renamed_or_spelling,
+West Bengal,DARJEELING,Darjiling,,renamed_or_spelling,
+West Bengal,HOOGHLY,Hugli,,renamed_or_spelling,
+West Bengal,HOWRAH,Haora,,renamed_or_spelling,
+West Bengal,MEDINIPUR EAST,Purba Medinipur,,renamed_or_spelling,Purba = East.
+West Bengal,MEDINIPUR WEST,Paschim Medinipur,,renamed_or_spelling,Paschim = West. Jhargram was carved out in 2017.
