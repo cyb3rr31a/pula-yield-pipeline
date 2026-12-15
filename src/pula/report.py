@@ -184,6 +184,10 @@ def _top_three(con, results: pd.DataFrame, total: int) -> list[str]:
         """
     ).fetchone()
     whole_year = _failing(results, "whole_year_not_sum_of_seasons")
+    splits = area_years = None
+    if _table_exists(con, "mart", "district_area_issue"):
+        splits = _scalar(con, "SELECT count(*) FROM mart.district_area_issue WHERE likely_cause = 'split_during_data_period'")
+        area_years = _scalar(con, "SELECT count(*) FROM mart.district_area_check WHERE issue IS NOT NULL")
 
     worst_text = (
         f"The worst is {worst[0]} in {worst[2].title()}, {worst[1]} ({worst[3]}) at {worst[4]:,.0f} t/ha, "
@@ -227,9 +231,12 @@ def _top_three(con, results: pd.DataFrame, total: int) -> list[str]:
         "with their unit and kept out of the t/ha series rather than converted on a guess.\n",
         "**Also considered:** 'Whole Year' rows that repeat the sum of the seasons "
         f"({whole_year:,} rows, now excluded). They double any area or production total, but they distort a "
-        "yield ratio less, because the duplicate has the same ratio as its seasons. Boundary changes, such as "
-        "districts split during 1997-2015, also break series. They are covered by the geospatial matching in "
-        "Part C.\n",
+        "yield ratio less, because the duplicate has the same ratio as its seasons. Boundary changes also break "
+        "series: "
+        + (f"the land-area check (`crop_area_within_land_area`) found {splits} districts split during 1997-2015 "
+           f"whose early years cover more land than their later years, and {area_years:,} district-years in total "
+           "where crop area exceeds land area. See `reports/geo_report.md`.\n"
+           if splits is not None else "see the geospatial matching in Part C.\n"),
     ]
 
 
