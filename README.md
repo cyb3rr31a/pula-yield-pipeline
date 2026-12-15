@@ -32,6 +32,8 @@ No rows are deleted: all 246,091 source rows are in the fact table. `mart.v_yiel
 
 ## Data quality checks
 
+The results are written to [`reports/dq_report.md`](reports/dq_report.md) on every run, including runs that a blocking check stops. The report ends with the three issues that would most distort a yield series used for insurance pricing.
+
 Each check is a SQL file in `sql/dq/`. A header in the file gives its rule, severity (`block` or `warn`), action (`fix`, `flag` or `exclude`) and rationale, and the query returns the failing rows. The `dq` step stores counts and example rows in `dq.check_results`, and the failing row IDs in `dq.row_flags`. If a `block` check fails, the results are still saved, the pipeline stops before any later step, and it exits with code 3.
 
 | Exit code | Meaning |
