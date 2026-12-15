@@ -28,7 +28,7 @@ def _step_fetch(opts: dict) -> None:
 
 def _step_ingest(opts: dict) -> None:
     with db.connect() as con:
-        ingest.load_raw_crop(con, config.CROP_CSV)
+        ingest.load_raw_crop(con, config.CROP_CSV, allow_row_drop=opts["allow_row_drop"])
 
 
 def _step_clean(opts: dict) -> None:
@@ -83,6 +83,7 @@ STEPS: dict[str, Callable[[dict], None]] = {
 EXIT_FETCH_FAILED = 2
 EXIT_DQ_BLOCKED = 3
 EXIT_PRECONDITION = 4
+EXIT_BAD_DELIVERY = 5
 
 
 @app.command()
@@ -90,6 +91,9 @@ def run(
     steps: str = typer.Option(",".join(STEPS), help="Comma-separated steps to run, in pipeline order."),
     simplified: bool = typer.Option(False, help="Use simplified geoBoundaries geometry (smaller, faster)."),
     force_fetch: bool = typer.Option(False, help="Re-download source files even if present."),
+    allow_row_drop: bool = typer.Option(
+        False, help="Accept a delivery with far fewer rows than the previous load (normally refused as truncated)."
+    ),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
 ) -> None:
     """Run the pipeline end to end, or a subset of steps."""
@@ -99,7 +103,7 @@ def run(
     if unknown:
         raise typer.BadParameter(f"Unknown steps {unknown}. Choose from {list(STEPS)}")
 
-    opts = {"simplified": simplified, "force_fetch": force_fetch}
+    opts = {"simplified": simplified, "force_fetch": force_fetch, "allow_row_drop": allow_row_drop}
     for name in STEPS:  # pipeline order, regardless of the order given on the command line
         if name not in requested:
             continue
@@ -109,6 +113,9 @@ def run(
         except fetch.FetchError as exc:
             typer.echo(str(exc), err=True)
             raise typer.Exit(code=EXIT_FETCH_FAILED) from exc
+        except ingest.DeliveryError as exc:
+            log.error("%s", exc)
+            raise typer.Exit(code=EXIT_BAD_DELIVERY) from exc
         except dq.DQBlockingError as exc:
             log.error("%s Downstream steps were not run.", exc)
             raise typer.Exit(code=EXIT_DQ_BLOCKED) from exc
