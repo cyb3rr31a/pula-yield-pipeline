@@ -92,12 +92,12 @@ Approximate wall-clock time, from the commit history (work was done with an AI a
 
 | Part | Time | Notes |
 |---|---|---|
-| Planning | ~35 min | Reading the brief, choosing the stack, writing `PLAN.md` |
-| A: ingest and model | ~1 h 30 min | Includes profiling the raw data (~30 min), which drove the cleaning and DQ decisions |
-| B: data quality | ~50 min | 15 checks, report generator |
-| C: geospatial | ~1 h 30 min | Matching (~35 min), land area and plausibility check (~40 min), rice layer and map (~15 min) |
-| D: design and docs | ~25 min | `DESIGN.md`, README, `AI_USAGE.md`, clean-checkout run |
-| **Total** | **~4 h 50 min** | Over the 4-hour guide, mainly in Part C, where the area check needed a second pass once the first results showed three different causes |
+| Planning | ~25 min | Reading the brief, choosing the stack, writing `PLAN.md` |
+| A: ingest and model | ~1 h 25 min | Includes profiling the raw data (~25 min), which drove the cleaning and DQ decisions |
+| B: data quality | ~45 min | 15 checks, report generator |
+| C: geospatial | ~1 h 25 min | Matching (~30 min), land area and plausibility check (~40 min), rice layer and map (~15 min) |
+| D: design and docs | ~20 min | `DESIGN.md`, README, `AI_USAGE.md`, clean-checkout run |
+| **Total** | **~4 h 20 min** | About 20 minutes over the 4-hour guide, mainly in Part C, where the area check needed a second pass once the first results showed three different causes |
 
 ## What I would do next
 
