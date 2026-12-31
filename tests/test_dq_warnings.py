@@ -88,6 +88,22 @@ def test_outlier_within_series_is_flagged_not_excluded(con, sample_csv):
     assert _status(con, 12) == "ok"
 
 
+def test_outlier_in_series_with_repeated_values_is_still_scored(con, sample_csv):
+    # Four identical years make MAD = 0; the odd year must still be flagged.
+    years = [(2000 + i, 100, 200) for i in range(4)] + [(2004, 100, 210), (2005, 100, 2000)]
+    _run(con, sample_csv, _series("Bihar", "ARARIA", "Garlic", "Rabi", years))
+    assert _flagged(con, "yield_not_outlier_in_series") == [11]
+
+
+def test_unparseable_production_is_counted(con, sample_csv):
+    _run(con, sample_csv, 'Bihar,ARARIA,2005,Kharif,Maize,10,"1,000"\n')
+    assert _flagged(con, "production_present") == [3, 6]  # row 3 is empty, row 6 is text
+    examples = con.execute(
+        "SELECT examples_json FROM dq.check_results WHERE check_id = 'production_present'"
+    ).fetchone()[0]
+    assert "not_a_number" in examples
+
+
 def test_short_series_is_not_scored_for_outliers(con, sample_csv):
     years = [(2000, 100, 200), (2001, 100, 210), (2002, 100, 205), (2003, 100, 2000)]
     _run(con, sample_csv, _series("Bihar", "ARARIA", "Garlic", "Rabi", years))

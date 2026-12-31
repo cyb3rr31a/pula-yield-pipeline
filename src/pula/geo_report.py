@@ -150,9 +150,9 @@ def _coverage(con) -> list[str]:
 
 
 def _boundary_issues(con) -> list[str]:
-    dna = con.execute(
-        "SELECT count(*) FROM mart.boundary_district WHERE upper(shape_name) LIKE '%DATA NOT AVAILABLE%'"
-    ).fetchone()[0]
+    dna, dna_ha = con.execute(
+        "SELECT count(*), sum(land_area_ha) FROM mart.boundary_district WHERE upper(shape_name) LIKE '%DATA NOT AVAILABLE%'"
+    ).fetchone()
     return [
         "## Problems found in the boundary files\n",
         "- **No parent state on ADM2.** The district file has no state column, so each polygon was assigned to "
@@ -160,8 +160,11 @@ def _boundary_issues(con) -> list[str]:
         "Balrampur, Bijapur, Bilaspur, Hamirpur, Pratapgarh, Raigarh); matching within the state keeps them apart.\n"
         "- **Yanam is assigned to Andhra Pradesh.** Yanam is an enclave of Puducherry, but the ADM1 Andhra "
         "Pradesh polygon covers it. Fixed with a cross-state alias, and flagged as a file problem.\n"
-        + (f"- **A polygon named \"DATA NOT AVAILABLE\"** ({dna}) in Ladakh. It matches no crop district and is "
-           "left out of the map's data layer.\n" if dna else "")
+        + (f"- **A polygon named \"DATA NOT AVAILABLE\"** ({dna}) in Ladakh"
+           + (f", {dna_ha / 1e6:.1f} million ha" if dna_ha else "")
+           + ". It matches no crop district, so it has no yield; it stays in the GeoPackage with `data_status` "
+           "`no_crop_district` and is counted in the India land total, as the official total also includes "
+           "areas under dispute.\n" if dna else "")
         + "- **Older names in places.** geoBoundaries uses Jyotiba Phule Nagar, Mahamaya Nagar and Kanshiram Nagar "
         "for Amroha, Hathras and Kasganj, names those districts dropped in 2012.\n",
     ]

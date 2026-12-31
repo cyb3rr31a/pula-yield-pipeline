@@ -1,6 +1,6 @@
 # Data quality report: district crop production
 
-Generated 2026-12-15 12:15 UTC by `uv run pula run` from `crop_production.csv` (sha256 `5b2637058ca4…`, 246,091 rows). Check definitions live in `sql/dq/`; evidence behind the thresholds is in `reports/profile.md`.
+Generated 2026-12-15 13:27 UTC by `uv run pula run` from `crop_production.csv` (sha256 `5b2637058ca4…`, 246,091 rows). Check definitions live in `sql/dq/`; evidence behind the thresholds is in `reports/profile.md`.
 
 ## Summary
 
@@ -18,7 +18,7 @@ All blocking checks passed. 246,091 rows were loaded; 225,449 (91.6%) are in the
 | 8 | `production_in_tonnes` | consistency | warn | exclude | 12,180 | 4.9% | warn |
 | 9 | `not_an_aggregate` | consistency | warn | exclude | 880 | 0.4% | warn |
 | 10 | `yield_below_crop_maximum` | plausibility | warn | exclude | 639 | 0.3% | warn |
-| 11 | `yield_not_outlier_in_series` | plausibility | warn | flag | 10,774 | 4.4% | warn |
+| 11 | `yield_not_outlier_in_series` | plausibility | warn | flag | 11,012 | 4.5% | warn |
 | 12 | `whole_year_not_sum_of_seasons` | consistency | warn | exclude | 253 | 0.1% | warn |
 | 13 | `whole_year_consistent_with_seasons` | consistency | warn | flag | 221 | 0.1% | warn |
 | 14 | `year_coverage_complete` | completeness | warn | flag | 562 | 0.2% | warn |
@@ -70,20 +70,20 @@ Each fact row gets the first reason that keeps it out of the series (structural 
 
 ### 4. `production_present`
 
-- **Rule:** Production is reported (not empty).
+- **Rule:** Production is reported and is a plain number (not empty, not text such as 'n/a', '1,000' or 'NaN').
 - **Dimension / severity / action:** completeness / warn / flag (kept in the yield series, listed in `dq_flags`)
 - **Failing rows:** 3,730
-- **Decision and why:** Missing production is common (about 1.5% of rows) and spread over all years, so it does not signal a broken delivery. The rows are kept because the area is still valid, but their yield is left NULL. Treating missing as zero would read as total crop loss and trigger payouts.
+- **Decision and why:** Missing production is common (about 1.5% of rows) and spread over all years, so it does not signal a broken delivery. The rows are kept because the area is still valid, but their yield is left NULL. Treating missing as zero would read as total crop loss and trigger payouts. Values that do not parse are counted here too (the `problem` column says which), so a partner switching to thousands separators or text codes shows up in the report instead of silently becoming missing data.
 
 Examples:
 
-| _row_id | state_name | district_name | crop_year | season | crop_name | area_ha |
-|---|---|---|---|---|---|---|
-| 47 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Arecanut | 795.670 |
-| 52 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Dry chillies | 17 |
-| 624 | Andhra Pradesh | ANANTAPUR | 2007 | Kharif | Moong(Green Gram) | 1,000 |
-| 631 | Andhra Pradesh | ANANTAPUR | 2007 | Rabi | Horse-gram | 1,000 |
-| 699 | Andhra Pradesh | ANANTAPUR | 2009 | Rabi | Rapeseed &Mustard | 8 |
+| _row_id | state_name | district_name | crop_year | season | crop_name | area_ha | problem |
+|---|---|---|---|---|---|---|---|
+| 47 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Arecanut | 795.670 | missing |
+| 52 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Dry chillies | 17 | missing |
+| 624 | Andhra Pradesh | ANANTAPUR | 2007 | Kharif | Moong(Green Gram) | 1,000 | missing |
+| 631 | Andhra Pradesh | ANANTAPUR | 2007 | Rabi | Horse-gram | 1,000 | missing |
+| 699 | Andhra Pradesh | ANANTAPUR | 2009 | Rabi | Rapeseed &Mustard | 8 | missing |
 
 
 ### 5. `no_negative_values`
@@ -176,20 +176,20 @@ Examples:
 
 ### 11. `yield_not_outlier_in_series`
 
-- **Rule:** Within each district-season-crop series with at least 5 years, a year's log yield has a robust z-score (0.6745 * deviation from median / MAD) of at most 3.5.
+- **Rule:** Within each district-season-crop series with at least 5 years, a year's log yield has a robust z-score of at most 3.5: 0.6745 * deviation from the median / MAD, or, where more than half the years are identical so MAD is 0, deviation / (1.2533 * mean absolute deviation).
 - **Dimension / severity / action:** plausibility / warn / flag (kept in the yield series, listed in `dq_flags`)
-- **Failing rows:** 10,774
-- **Decision and why:** Covers crops without an agronomic bound and catches local errors the bounds miss. Flagged, not excluded: a yield far below the district's usual level is exactly the drought or flood year an index insurance product must price, so removing it automatically would make the product look safer than it is. Log yields are used because yields are skewed; median and MAD are used because a single bad value would distort a mean and standard deviation.
+- **Failing rows:** 11,012
+- **Decision and why:** Covers crops without an agronomic bound and catches local errors the bounds miss. Flagged, not excluded: a yield far below the district's usual level is exactly the drought or flood year an index insurance product must price, so removing it automatically would make the product look safer than it is. Log yields are used because yields are skewed; median and MAD are used because a single bad value would distort a mean and standard deviation. Series where most years repeat the same yield (MAD = 0, often a sign that a value was carried forward) use the mean absolute deviation instead, so their odd years are still scored.
 
 Examples:
 
-| _row_id | state_name | district_name | crop_year | season | crop_name | yield_t_per_ha | series_median_t_per_ha | n_years | robust_z |
-|---|---|---|---|---|---|---|---|---|---|
-| 48 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Banana | 26.455 | 6 | 7 | 10.100 |
-| 49 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Black pepper | 0.002 | 0.187 | 5 | -21.100 |
-| 50 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Cashewnut | 0.124 | 0.267 | 7 | -6.100 |
-| 56 | Andaman and Nicobar Islands | NICOBARS | 2006 | Whole Year | Black pepper | 0.031 | 0.187 | 5 | -8.800 |
-| 136 | Andaman and Nicobar Islands | SOUTH ANDAMANS | 2002 | Whole Year | Dry chillies | 0.087 | 1.700 | 5 | -5.700 |
+| _row_id | state_name | district_name | crop_year | season | crop_name | yield_t_per_ha | series_median_t_per_ha | n_years | robust_z | spread_measure |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 48 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Banana | 26.455 | 6 | 7 | 10.100 | mad |
+| 49 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Black pepper | 0.002 | 0.187 | 5 | -21.100 | mad |
+| 50 | Andaman and Nicobar Islands | NICOBARS | 2005 | Whole Year | Cashewnut | 0.124 | 0.267 | 7 | -6.100 | mad |
+| 56 | Andaman and Nicobar Islands | NICOBARS | 2006 | Whole Year | Black pepper | 0.031 | 0.187 | 5 | -8.800 | mad |
+| 136 | Andaman and Nicobar Islands | SOUTH ANDAMANS | 2002 | Whole Year | Dry chillies | 0.087 | 1.700 | 5 | -5.700 | mad |
 
 
 ### 12. `whole_year_not_sum_of_seasons`
@@ -293,7 +293,7 @@ Area-yield index insurance pays when a district's yield falls below a trigger se
 
 **1. Zeros that mean "not reported" (3,523 rows, 1.4%).** A zero production with positive area reads as a 100% crop loss, the most extreme claim year possible. The evidence says most are not real losses: 19 crops are zero in every row they appear in, and 2,281 of the zeros (64.7%) sit in just three states in 2002-03. Left in, they would add fake total-loss years, raise the expected payout and overprice the product in exactly those districts. Handling: the yield is set to NULL and the rows are flagged for partner confirmation, because some zeros may be genuine failures in the 2002 drought.
 
-**2. Impossible values from data entry or unit slips (639 rows above a crop bound).** The worst is Cashewnut in Perambalur, Tamil Nadu (2008) at 9,801 t/ha, against a bound of 3. A single such value can multiply a district's long-run mean yield many times over. That puts every normal year far below the mean, so the trigger fires every year, or it inflates the variance and the premium with it. Handling: values above a generous agronomic bound are excluded. A further 10,774 rows are statistical outliers within their own series and are flagged but kept, because a real disaster year is exactly what the product must price. For example, several Nicobar Islands crops are extreme outliers in 2005, the year after the December 2004 tsunami; whether those are real losses or reporting problems needs the partner's answer, not an automatic deletion.
+**2. Impossible values from data entry or unit slips (639 rows above a crop bound).** The worst is Cashewnut in Perambalur, Tamil Nadu (2008) at 9,801 t/ha, against a bound of 3. A single such value can multiply a district's long-run mean yield many times over. That puts every normal year far below the mean, so the trigger fires every year, or it inflates the variance and the premium with it. Handling: values above a generous agronomic bound are excluded. A further 11,012 rows are statistical outliers within their own series and are flagged but kept, because a real disaster year is exactly what the product must price. For example, several Nicobar Islands crops are extreme outliers in 2005, the year after the December 2004 tsunami; whether those are real losses or reporting problems needs the partner's answer, not an automatic deletion.
 
 **3. The same crop reported in different units (12,180 rows outside the t/ha series).** State medians for coconut range from 5.5 to 11,336 per hectare, a factor of about 2,048: some states report tonnes and others report nuts. Cotton is published in 170 kg bales and jute and mesta in 180 kg bales, but states did not apply this consistently: jute's median ranges from 0.8 per hectare in Uttar Pradesh to 14.5 in West Bengal. Mixing units makes one state look many times more productive than its neighbour, and it breaks any series that crosses a change in reporting practice. Handling: these crops are labelled with their unit and kept out of the t/ha series rather than converted on a guess.
 

@@ -1,6 +1,6 @@
 # Geospatial report: districts and boundaries
 
-Generated 2026-12-15 12:15 UTC by `uv run pula run`. Boundaries: geoBoundaries gbOpen IND ADM2 (boundary year 2021, source Pathways Data Pvt. Ltd., lgdirectory.gov.in, full geometry).
+Generated 2026-12-15 13:27 UTC by `uv run pula run`. Boundaries: geoBoundaries gbOpen IND ADM2 (boundary year 2021, source Pathways Data Pvt. Ltd., lgdirectory.gov.in, full geometry).
 
 ## Match rate
 
@@ -316,5 +316,5 @@ Fuzzy matching (rapidfuzz `token_sort_ratio` of 85 or more, within the same stat
 
 - **No parent state on ADM2.** The district file has no state column, so each polygon was assigned to the state containing its representative point. Seven district names occur in two states (Aurangabad, Balrampur, Bijapur, Bilaspur, Hamirpur, Pratapgarh, Raigarh); matching within the state keeps them apart.
 - **Yanam is assigned to Andhra Pradesh.** Yanam is an enclave of Puducherry, but the ADM1 Andhra Pradesh polygon covers it. Fixed with a cross-state alias, and flagged as a file problem.
-- **A polygon named "DATA NOT AVAILABLE"** (1) in Ladakh. It matches no crop district and is left out of the map's data layer.
+- **A polygon named "DATA NOT AVAILABLE"** (1) in Ladakh, 8.6 million ha. It matches no crop district, so it has no yield; it stays in the GeoPackage with `data_status` `no_crop_district` and is counted in the India land total, as the official total also includes areas under dispute.
 - **Older names in places.** geoBoundaries uses Jyotiba Phule Nagar, Mahamaya Nagar and Kanshiram Nagar for Amroha, Hathras and Kasganj, names those districts dropped in 2012.

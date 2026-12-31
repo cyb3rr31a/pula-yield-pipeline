@@ -27,8 +27,15 @@ def test_normalise_name(raw, expected):
     assert normalise_name(raw) == expected
 
 
+NON_ASCII = ["Kanchipuram\u2013East", "Stra\u00dfe", "\uff21\uff22\uff23", "Caf\u00e9 Noir", "a\u00a0b", "\u014cita", "Ny\u00e4ng"]
+
+
+def test_non_ascii_punctuation_separates_words():
+    assert normalise_name("Kanchipuram\u2013East") == "KANCHIPURAM EAST"
+
+
 def test_python_and_sql_normalisers_agree(con):
-    for raw, _ in CASES:
+    for raw in [r for r, _ in CASES] + NON_ASCII:
         sql_value = con.execute("SELECT pula_norm(?)", [raw]).fetchone()[0]
         assert sql_value == normalise_name(raw), raw
 

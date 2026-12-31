@@ -77,6 +77,32 @@ def test_aliases_rename_split_and_cross_state():
     assert methods == {1: "alias", 2: "alias_split", 3: "alias"}
 
 
+def test_two_aliases_to_one_polygon_fail_loudly():
+    crop = _crop([(1, "WEST BENGAL", "HOOGHLY"), (2, "WEST BENGAL", "HUGLY")])
+    aliases = {
+        ("WEST BENGAL", "HOOGHLY"): [Alias(None, "HUGLI", "renamed_or_spelling")],
+        ("WEST BENGAL", "HUGLY"): [Alias(None, "HUGLI", "renamed_or_spelling")],
+    }
+    with pytest.raises(ValueError, match="aliased to two districts"):
+        match_districts(crop, POLYS, {}, aliases)
+
+
+def test_alias_taking_another_districts_exact_match_fails_loudly():
+    # ETAWAH matches "ETAWAH" exactly; a wrong alias sends ETAH there too.
+    crop = _crop([(1, "UTTAR PRADESH", "ETAH"), (2, "UTTAR PRADESH", "ETAWAH")])
+    aliases = {("UTTAR PRADESH", "ETAH"): [Alias(None, "ETAWAH", "renamed_or_spelling")]}
+    with pytest.raises(ValueError, match="matches by name"):
+        match_districts(crop, POLYS, {}, aliases)
+
+
+def test_fuzzy_match_to_a_name_shared_by_two_polygons_is_ambiguous():
+    polys = _polys([("p1", "RAIGARH", "MAHARASHTRA"), ("p2", "RAIGARH", "MAHARASHTRA")])
+    crop = _crop([(1, "MAHARASHTRA", "RAIGARHH")])
+    result = match_districts(crop, polys, {}, {})
+    assert result.matches.empty
+    assert result.unmatched.iloc[0]["reason"] == "ambiguous_multiple_candidates"
+
+
 def test_alias_to_missing_polygon_fails_loudly():
     crop = _crop([(1, "WEST BENGAL", "HOOGHLY")])
     with pytest.raises(ValueError, match="does not identify one polygon"):

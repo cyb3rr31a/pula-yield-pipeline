@@ -30,6 +30,9 @@ CROP_COLUMNS = [
 # Row count stated in the assignment brief. A mismatch is logged, not fatal:
 # the partner may legitimately resend a different file.
 EXPECTED_CROP_ROWS = 246_091
+# A new delivery with more than this share fewer rows than the last load is
+# refused unless --allow-row-drop is given (likely a truncated file).
+MAX_ROW_DROP = 0.2
 
 # geoBoundaries (gbOpen) India boundaries.
 GEOBOUNDARIES_API = "https://www.geoboundaries.org/api/current/gbOpen/IND/{level}/"

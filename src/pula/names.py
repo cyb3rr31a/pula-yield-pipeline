@@ -23,7 +23,12 @@ def normalise_name(value: str | None) -> str | None:
     if value is None:
         return None
     text = value.replace("&", " and ")
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    # Strip accents (decompose, drop combining marks), then treat any other
+    # non-ASCII character as a separator, as the SQL macro does. Dropping it
+    # instead would join words ('Kanchipuram–East' -> 'KANCHIPURAMEAST'), and
+    # upper-casing first would expand 'ß' to 'SS' where SQL does not.
+    text = "".join(ch for ch in unicodedata.normalize("NFD", text) if not unicodedata.combining(ch))
+    text = "".join(ch if ch.isascii() else " " for ch in text)
     text = _NON_ALNUM.sub(" ", text.upper()).strip()
     return text or None
 

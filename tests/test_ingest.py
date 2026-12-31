@@ -5,7 +5,7 @@ import csv
 import pytest
 
 from pula.config import CROP_COLUMNS
-from pula.ingest import SchemaError, load_raw_crop
+from pula.ingest import DeliveryError, SchemaError, load_raw_crop
 
 
 def _raw_rows(con):
@@ -60,6 +60,30 @@ def test_changed_file_replaces_raw_table(con, sample_csv):
     result = load_raw_crop(con, sample_csv)
     assert result.status == "loaded"
     assert con.execute("SELECT count(*) FROM raw.crop_production").fetchone()[0] == 6
+
+
+def test_header_only_file_is_refused_and_previous_load_kept(con, sample_csv, tmp_path):
+    load_raw_crop(con, sample_csv)
+    empty = tmp_path / "empty.csv"
+    empty.write_text(",".join(CROP_COLUMNS) + "\n")
+
+    with pytest.raises(DeliveryError, match="no data rows"):
+        load_raw_crop(con, empty)
+    assert con.execute("SELECT count(*) FROM raw.crop_production").fetchone()[0] == 5
+    assert con.execute("SELECT count(*) FROM raw._load_log").fetchone()[0] == 1
+
+
+def test_much_smaller_delivery_is_refused_unless_allowed(con, sample_csv, tmp_path):
+    load_raw_crop(con, sample_csv)
+    lines = sample_csv.read_text().splitlines()
+    small = tmp_path / "small.csv"
+    small.write_text("\n".join(lines[:3]) + "\n")  # header + 2 of 5 rows: a 60% drop
+
+    with pytest.raises(DeliveryError, match="fewer than the previous load"):
+        load_raw_crop(con, small)
+    assert con.execute("SELECT count(*) FROM raw.crop_production").fetchone()[0] == 5
+
+    assert load_raw_crop(con, small, allow_row_drop=True).rows == 2
 
 
 def test_unexpected_columns_fail_and_leave_previous_load_intact(con, sample_csv, tmp_path):
